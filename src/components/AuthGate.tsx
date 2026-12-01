@@ -106,7 +106,7 @@ export function AuthGate({
   const [identifiedCentre, setIdentifiedCentre] = useState<CentreRecord | null>(null);
   const [extraCentres, setExtraCentres] = useState<CentreRecord[] | null>(null);
 
-  const [showEmailForm, setShowEmailForm] = useState(false);
+  const [showEmailForm, setShowEmailForm] = useState(true);
   const [authTab, setAuthTab] = useState<'signin' | 'register' | 'reset'>('signin');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');

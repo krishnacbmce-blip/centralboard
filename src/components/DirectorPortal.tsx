@@ -49,11 +49,6 @@ import {
   submitInspectionAtomically,
   syncInspectionToCloud,
 } from '../lib/platformDb';
-import {
-  hasWorkspaceAccessToken,
-  reconnectGoogleWorkspace,
-  subscribeWorkspaceTokenChange,
-} from '../lib/workspaceBridge';
 import { GpsVerificationPanel } from './GpsVerificationPanel';
 import { LiveCameraCaptureModal, LiveCaptureResult } from './LiveCameraCaptureModal';
 import { OrgLogo } from './OrgLogo';
@@ -152,16 +147,6 @@ export function DirectorPortal({
   const [submitConfirmedBanner, setSubmitConfirmedBanner] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
-  const [workspaceConnected, setWorkspaceConnected] = useState<boolean>(() =>
-    hasWorkspaceAccessToken()
-  );
-
-  useEffect(() => {
-    setWorkspaceConnected(hasWorkspaceAccessToken());
-    return subscribeWorkspaceTokenChange(() => {
-      setWorkspaceConnected(hasWorkspaceAccessToken());
-    });
-  }, []);
 
   const [cameraModal, setCameraModal] = useState<{
     open: boolean;
@@ -739,22 +724,6 @@ export function DirectorPortal({
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${syncBadge === 'SYNCING' ? 'animate-spin' : ''}`} />
                 {syncBadge === 'SYNCING' ? 'Syncing...' : 'Save Draft to Cloud'}
-              </button>
-            )}
-
-            {!isReadOnly && !workspaceConnected && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await reconnectGoogleWorkspace();
-                  if (!res.ok && res.error) {
-                    setSyncWarning({ message: res.error, requiresReauth: false });
-                  }
-                }}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#C59B27] text-slate-950 text-xs font-bold hover:brightness-105 cursor-pointer"
-              >
-                <Cloud className="w-3.5 h-3.5" />
-                Connect Drive &amp; Gmail
               </button>
             )}
 
@@ -2422,20 +2391,7 @@ export function DirectorPortal({
                                       : 'text-amber-700 font-semibold shrink-0'
                                   }
                                 >
-                                  {img.metadata.driveWebViewLink ? (
-                                    <a
-                                      href={img.metadata.driveWebViewLink}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="underline"
-                                    >
-                                      Drive + Server
-                                    </a>
-                                  ) : img.downloadUrl ? (
-                                    'Uploaded'
-                                  ) : (
-                                    'Queued'
-                                  )}
+                                  {img.downloadUrl ? 'Uploaded' : 'Queued'}
                                 </span>
                               </div>
                             </div>
@@ -2652,8 +2608,7 @@ export function DirectorPortal({
                 Confirm Final Submission &amp; Email Dispatch
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Submitting inspection <strong>{draft.inspectionId}</strong> will lock this report, upload the official A4 PDF, and send confirmation emails{' '}
-                {workspaceConnected ? 'via Gmail ' : ''}to{' '}
+                Submitting inspection <strong>{draft.inspectionId}</strong> will lock this report, upload the official A4 PDF, and send confirmation emails to{' '}
                 <strong>{draft.directorEmail}</strong>, <strong>{org.config.email}</strong>, and Board HQ.
               </p>
             </div>

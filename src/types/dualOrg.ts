@@ -507,7 +507,7 @@ export interface EmailDeliveryJob {
   pdfDownloadUrl?: string;
   emailStatus: EmailLifecycleStatus;
   attempts: number;
-  provider?: 'gmail' | 'resend' | 'sendgrid' | 'smtp' | 'none';
+  provider?: 'resend' | 'sendgrid' | 'smtp' | 'none';
   providerMessageId?: string;
   lastError?: string;
   orgAccessEmails?: string[];
@@ -553,8 +553,6 @@ export interface InspectionMediaAsset {
     maskedNumber?: string;
     consentAccepted?: boolean;
     verificationStatus?: 'PENDING' | 'VERIFIED' | 'FLAGGED';
-    driveFileId?: string;
-    driveWebViewLink?: string;
   };
   orgAccessEmails?: string[];
   createdAt: string;

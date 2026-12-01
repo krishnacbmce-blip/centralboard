@@ -50,7 +50,6 @@ interface EmailDispatchBody {
   organizationId?: string;
   centreCode?: string;
   centreName?: string;
-  senderName?: string;
   recipients?: string[];
   subject?: string;
   htmlBody?: string;
@@ -62,7 +61,7 @@ interface EmailDispatchBody {
 
 interface ProviderDeliveryResult {
   ok: boolean;
-  provider: 'gmail' | 'resend' | 'sendgrid' | 'smtp' | 'none';
+  provider: 'resend' | 'sendgrid' | 'smtp' | 'none';
   emailStatus: 'EMAIL_SENT' | 'EMAIL_FAILED';
   messageId?: string;
   error?: string;
@@ -95,130 +94,6 @@ function sanitizeRecipients(input?: string[]): string[] {
   return Array.from(set).slice(0, 10);
 }
 
-function wrapBase64(b64: string): string {
-  return b64.replace(/(.{76})/g, '$1\r\n');
-}
-
-function buildRawGmailPayload(params: {
-  fromHeader: string;
-  recipients: string[];
-  subject: string;
-  textBody: string;
-  htmlBody: string;
-  pdfFileName?: string;
-  pdfBase64?: string;
-}): string {
-  const mixBoundary = `cbmce_mix_${Date.now().toString(36)}`;
-  const altBoundary = `cbmce_alt_${Date.now().toString(36)}`;
-  const encodedSubject = `=?UTF-8?B?${Buffer.from(params.subject, 'utf8').toString('base64')}?=`;
-
-  const lines: string[] = [
-    `From: ${params.fromHeader}`,
-    `To: ${params.recipients.join(', ')}`,
-    `Subject: ${encodedSubject}`,
-    `MIME-Version: 1.0`,
-  ];
-
-  const hasPdf = Boolean(params.pdfBase64 && params.pdfFileName);
-  const altParts = [
-    `--${altBoundary}`,
-    `Content-Type: text/plain; charset="UTF-8"`,
-    `Content-Transfer-Encoding: base64`,
-    ``,
-    wrapBase64(Buffer.from(params.textBody, 'utf8').toString('base64')),
-    `--${altBoundary}`,
-    `Content-Type: text/html; charset="UTF-8"`,
-    `Content-Transfer-Encoding: base64`,
-    ``,
-    wrapBase64(Buffer.from(params.htmlBody, 'utf8').toString('base64')),
-    `--${altBoundary}--`,
-  ];
-
-  if (hasPdf) {
-    const safeName = String(params.pdfFileName).replace(/[^a-zA-Z0-9._-]/g, '_');
-    lines.push(`Content-Type: multipart/mixed; boundary="${mixBoundary}"`);
-    lines.push('');
-    lines.push(`--${mixBoundary}`);
-    lines.push(`Content-Type: multipart/alternative; boundary="${altBoundary}"`);
-    lines.push('');
-    lines.push(...altParts);
-    lines.push(`--${mixBoundary}`);
-    lines.push(`Content-Type: application/pdf; name="${safeName}"`);
-    lines.push(`Content-Disposition: attachment; filename="${safeName}"`);
-    lines.push(`Content-Transfer-Encoding: base64`);
-    lines.push('');
-    lines.push(wrapBase64(params.pdfBase64!));
-    lines.push(`--${mixBoundary}--`);
-  } else {
-    lines.push(`Content-Type: multipart/alternative; boundary="${altBoundary}"`);
-    lines.push('');
-    lines.push(...altParts);
-  }
-
-  return Buffer.from(lines.join('\r\n'), 'utf8').toString('base64url');
-}
-
-async function sendEmailViaGmailApi(params: {
-  gmailAccessToken: string;
-  senderEmail: string;
-  senderName?: string;
-  recipients: string[];
-  subject: string;
-  htmlBody: string;
-  textBody: string;
-  pdfFileName?: string;
-  pdfBase64?: string;
-}): Promise<ProviderDeliveryResult> {
-  const safeSenderName = String(params.senderName || 'CBMCE & CBVSD Inspection').replace(/["\r\n]/g, '');
-  const fromHeader = `"${safeSenderName}" <${params.senderEmail}>`;
-  const raw = buildRawGmailPayload({
-    fromHeader,
-    recipients: params.recipients,
-    subject: params.subject,
-    textBody: params.textBody,
-    htmlBody: params.htmlBody,
-    pdfFileName: params.pdfFileName,
-    pdfBase64: params.pdfBase64,
-  });
-
-  try {
-    const resp = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${params.gmailAccessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ raw }),
-    });
-    const json = (await resp.json().catch(() => ({}))) as {
-      id?: string;
-      error?: { message?: string; status?: string };
-    };
-    if (!resp.ok || !json.id) {
-      return {
-        ok: false,
-        provider: 'gmail',
-        emailStatus: 'EMAIL_FAILED',
-        error: json.error?.message || `Gmail API HTTP ${resp.status}`,
-      };
-    }
-    return {
-      ok: true,
-      provider: 'gmail',
-      emailStatus: 'EMAIL_SENT',
-      messageId: json.id,
-      sentAt: new Date().toISOString(),
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      provider: 'gmail',
-      emailStatus: 'EMAIL_FAILED',
-      error: err instanceof Error ? err.message : 'Gmail API dispatch failed.',
-    };
-  }
-}
-
 async function sendEmailViaConfiguredProvider(params: {
   recipients: string[];
   subject: string;
@@ -226,27 +101,8 @@ async function sendEmailViaConfiguredProvider(params: {
   textBody: string;
   pdfFileName?: string;
   pdfBase64?: string;
-  gmailAccessToken?: string;
-  senderEmail?: string;
-  senderName?: string;
 }): Promise<ProviderDeliveryResult> {
-  const serverProvider = getActiveEmailProvider();
-
-  if (params.gmailAccessToken && params.senderEmail && serverProvider === 'none') {
-    return sendEmailViaGmailApi({
-      gmailAccessToken: params.gmailAccessToken,
-      senderEmail: params.senderEmail,
-      senderName: params.senderName,
-      recipients: params.recipients,
-      subject: params.subject,
-      htmlBody: params.htmlBody,
-      textBody: params.textBody,
-      pdfFileName: params.pdfFileName,
-      pdfBase64: params.pdfBase64,
-    });
-  }
-
-  const provider = serverProvider;
+  const provider = getActiveEmailProvider();
   const fromAddress =
     process.env.EMAIL_FROM?.trim() ||
     process.env.SMTP_FROM?.trim() ||
@@ -260,7 +116,7 @@ async function sendEmailViaConfiguredProvider(params: {
       provider: 'none',
       emailStatus: 'EMAIL_FAILED',
       error:
-        'Gmail session permission needed. Click "Connect Google Drive & Gmail" and retry sending.',
+        'External email relay is not configured on the server; PDF report is archived in Cloud Outbox.',
     };
   }
 
@@ -644,8 +500,7 @@ async function startServer() {
     const serverProvider = getActiveEmailProvider();
     res.json({
       configured: serverProvider !== 'none',
-      gmailOAuthSupported: true,
-      provider: serverProvider !== 'none' ? serverProvider : 'gmail',
+      provider: serverProvider,
       activeProvider: serverProvider,
       senderFrom:
         process.env.EMAIL_FROM?.trim() ||
@@ -772,7 +627,6 @@ async function startServer() {
     if (!decoded) return;
 
     const body = (req.body || {}) as EmailDispatchBody;
-    const gmailAccessToken = String(req.headers['x-workspace-access-token'] || '').trim() || undefined;
     const idempotencyKey = String(body.idempotencyKey || `${body.inspectionId}_submission`).trim();
     const recipients = sanitizeRecipients(body.recipients);
     if (recipients.length === 0) {
@@ -805,9 +659,6 @@ async function startServer() {
       textBody,
       pdfFileName: body.pdfFileName,
       pdfBase64: body.pdfBase64,
-      gmailAccessToken,
-      senderEmail: decoded.email,
-      senderName: body.senderName,
     });
 
     if (result.ok) {
@@ -827,7 +678,6 @@ async function startServer() {
     if (!decoded) return;
 
     const body = (req.body || {}) as EmailDispatchBody;
-    const gmailAccessToken = String(req.headers['x-workspace-access-token'] || '').trim() || undefined;
     const recipients = sanitizeRecipients(body.recipients);
     if (recipients.length === 0) {
       res.status(400).json({ ok: false, error: 'At least one valid recipient email is required.' });
@@ -847,9 +697,6 @@ async function startServer() {
       textBody,
       pdfFileName: body.pdfFileName,
       pdfBase64: body.pdfBase64,
-      gmailAccessToken,
-      senderEmail: decoded.email,
-      senderName: body.senderName,
     });
 
     if (result.ok) {

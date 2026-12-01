@@ -51,7 +51,6 @@ import {
   recordDiagnosticEvent,
 } from './firebaseDiagnostics';
 import { APP_VERSION_NAME, isNativeAndroidApp } from './nativeBridge';
-import { getWorkspaceAccessToken, uploadMediaToGoogleDrive } from './workspaceBridge';
 
 export const SUPER_ADMIN_BOOTSTRAP_EMAIL = 'krishnamondal5452@gmail.com';
 const MAX_FIRESTORE_MEDIA_LEN = 545_000;
@@ -1101,14 +1100,7 @@ export async function uploadBlobToStorageSafe(params: {
   category: 'photos' | 'identity_docs' | 'signatures' | 'reports';
   fileName: string;
   blob: Blob;
-}): Promise<{
-  uploaded: boolean;
-  storagePath?: string;
-  downloadUrl?: string;
-  driveFileId?: string;
-  driveWebViewLink?: string;
-  reason?: string;
-}> {
+}): Promise<{ uploaded: boolean; storagePath?: string; downloadUrl?: string; reason?: string }> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return { uploaded: false, reason: 'Offline — Storage upload deferred.' };
   }
@@ -1119,28 +1111,8 @@ export async function uploadBlobToStorageSafe(params: {
     };
   }
 
-  // 1. Primary reliable Server Upload (/api/media/upload) + Optional Google Drive backup in parallel
-  const [serverRes, driveRes] = await Promise.all([
-    uploadMediaToServerApi(params),
-    getWorkspaceAccessToken()
-      ? uploadMediaToGoogleDrive({
-          orgId: params.orgId,
-          inspectionId: params.inspectionId,
-          category: params.category,
-          fileName: params.fileName,
-          blob: params.blob,
-        })
-      : Promise.resolve({ uploaded: false } as {
-          uploaded: boolean;
-          fileId?: string;
-          webViewLink?: string;
-        }),
-  ]);
-
-  const driveExtra =
-    driveRes.uploaded && driveRes.fileId
-      ? { driveFileId: driveRes.fileId, driveWebViewLink: driveRes.webViewLink }
-      : {};
+  // 1. Primary reliable Server Upload (/api/media/upload) — works regardless of Storage CORS
+  const serverRes = await uploadMediaToServerApi(params);
 
   // 2. Also attempt Firebase Storage if file <= 5MB (non-blocking if server upload succeeded)
   if (params.blob.size <= MAX_STORAGE_BYTES) {
@@ -1157,18 +1129,10 @@ export async function uploadBlobToStorageSafe(params: {
           setTimeout(() => reject(new Error('Storage upload timeout')), serverRes.uploaded ? 2500 : 5000)
         ),
       ]);
-      return { uploaded: true, storagePath, downloadUrl, ...driveExtra };
+      return { uploaded: true, storagePath, downloadUrl };
     } catch (err) {
       if (serverRes.uploaded) {
-        return { ...serverRes, ...driveExtra };
-      }
-      if (driveRes.uploaded && driveRes.webViewLink) {
-        return {
-          uploaded: true,
-          storagePath: `gdrive://${driveRes.fileId}`,
-          downloadUrl: driveRes.webViewLink,
-          ...driveExtra,
-        };
+        return serverRes;
       }
       const classified = classifyFirebaseError(err, 'storage_upload', storagePath);
       recordDiagnosticEvent({
@@ -1184,7 +1148,7 @@ export async function uploadBlobToStorageSafe(params: {
     }
   }
 
-  return { ...serverRes, ...driveExtra };
+  return serverRes;
 }
 
 // ============================================================================
@@ -1333,9 +1297,8 @@ export async function syncSingleMediaAsset(params: {
 
   let storagePath = asset.storagePath;
   let downloadUrl = asset.downloadUrl;
-  let updatedMetadata = asset.metadata;
 
-  if (!storagePath || !downloadUrl || (!asset.metadata.driveFileId && Boolean(getWorkspaceAccessToken()))) {
+  if (!storagePath || !downloadUrl) {
     const category = storageCategoryForAsset(asset.kind) as
       | 'photos'
       | 'identity_docs'
@@ -1351,15 +1314,8 @@ export async function syncSingleMediaAsset(params: {
       blob,
     });
     if (upRes.uploaded && upRes.storagePath && upRes.downloadUrl) {
-      storagePath = storagePath || upRes.storagePath;
-      downloadUrl = downloadUrl || upRes.downloadUrl;
-    }
-    if (upRes.driveFileId) {
-      updatedMetadata = {
-        ...asset.metadata,
-        driveFileId: upRes.driveFileId,
-        ...(upRes.driveWebViewLink ? { driveWebViewLink: upRes.driveWebViewLink } : {}),
-      };
+      storagePath = upRes.storagePath;
+      downloadUrl = upRes.downloadUrl;
     }
   }
 
@@ -1380,19 +1336,17 @@ export async function syncSingleMediaAsset(params: {
         dataUrl: asset.dataUrl,
         ...(storagePath ? { storagePath } : {}),
         ...(downloadUrl ? { downloadUrl } : {}),
-        metadata: updatedMetadata,
+        metadata: asset.metadata,
         orgAccessEmails,
         createdAt: serverTimestamp(),
       });
     } else if (
       (storagePath && !mSnap.data().storagePath) ||
-      (downloadUrl && !mSnap.data().downloadUrl) ||
-      (updatedMetadata.driveFileId && !mSnap.data().metadata?.driveFileId)
+      (downloadUrl && !mSnap.data().downloadUrl)
     ) {
       await updateDoc(mediaRef, {
         ...(storagePath ? { storagePath } : {}),
         ...(downloadUrl ? { downloadUrl } : {}),
-        metadata: updatedMetadata,
         orgAccessEmails,
       });
     }
@@ -1402,7 +1356,6 @@ export async function syncSingleMediaAsset(params: {
       ownerUid: currentUid,
       ...(storagePath ? { storagePath } : {}),
       ...(downloadUrl ? { downloadUrl } : {}),
-      metadata: updatedMetadata,
       orgAccessEmails,
     };
     await saveMediaLocal(updatedAsset);
@@ -2732,14 +2685,6 @@ export async function uploadPhysicalInspectionPhoto(params: {
     blob,
   });
 
-  const updatedMetadata = up.driveFileId
-    ? {
-        ...asset.metadata,
-        driveFileId: up.driveFileId,
-        ...(up.driveWebViewLink ? { driveWebViewLink: up.driveWebViewLink } : {}),
-      }
-    : asset.metadata;
-
   const mediaRef = doc(db, 'physical_inspections', report.id, 'media', asset.id);
   try {
     await setDoc(mediaRef, {
@@ -2754,7 +2699,7 @@ export async function uploadPhysicalInspectionPhoto(params: {
       dataUrl: asset.dataUrl,
       ...(up.storagePath ? { storagePath: up.storagePath } : {}),
       ...(up.downloadUrl ? { downloadUrl: up.downloadUrl } : {}),
-      metadata: updatedMetadata,
+      metadata: asset.metadata,
       orgAccessEmails: orgAccessEmails.slice(0, 30),
       createdAt: serverTimestamp(),
     });
@@ -2764,7 +2709,6 @@ export async function uploadPhysicalInspectionPhoto(params: {
       ownerUid: session.uid,
       ...(up.storagePath ? { storagePath: up.storagePath } : {}),
       ...(up.downloadUrl ? { downloadUrl: up.downloadUrl } : {}),
-      metadata: updatedMetadata,
       orgAccessEmails: orgAccessEmails.slice(0, 30),
     };
   } catch (err) {
@@ -2965,7 +2909,6 @@ export async function createAndDispatchEmailOutbox(params: {
 
   try {
     const idToken = auth.currentUser ? await auth.currentUser.getIdToken() : '';
-    const workspaceToken = getWorkspaceAccessToken();
     const pdfBase64 = pdfBlob.size <= 8 * 1024 * 1024 ? await blobToBase64(pdfBlob) : undefined;
     const htmlSummary = `
       <div style="font-family:Arial,sans-serif;color:#0f172a;max-width:640px;">
@@ -2988,7 +2931,6 @@ export async function createAndDispatchEmailOutbox(params: {
       headers: {
         'Content-Type': 'application/json',
         ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
-        ...(workspaceToken ? { 'X-Workspace-Access-Token': workspaceToken } : {}),
       },
       body: JSON.stringify({
         idempotencyKey,
@@ -3082,7 +3024,6 @@ export async function resendEmailOutboxJob(params: {
 }): Promise<EmailDeliveryJob> {
   const { job, org, pdfBlob } = params;
   const idToken = auth.currentUser ? await auth.currentUser.getIdToken() : '';
-  const workspaceToken = getWorkspaceAccessToken();
   const pdfBase64 =
     pdfBlob && pdfBlob.size <= 8 * 1024 * 1024 ? await blobToBase64(pdfBlob) : undefined;
 
@@ -3098,7 +3039,6 @@ export async function resendEmailOutboxJob(params: {
       headers: {
         'Content-Type': 'application/json',
         ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
-        ...(workspaceToken ? { 'X-Workspace-Access-Token': workspaceToken } : {}),
       },
       body: JSON.stringify({
         jobId: job.id,

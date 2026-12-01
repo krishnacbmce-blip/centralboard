@@ -148,7 +148,7 @@
         "pdfDownloadUrl": { "type": "string", "maxLength": 1000 },
         "emailStatus": { "type": "string", "enum": ["EMAIL_PENDING", "EMAIL_SENT", "EMAIL_FAILED", "RETRYING"] },
         "attempts": { "type": "number" },
-        "provider": { "type": "string", "enum": ["gmail", "resend", "sendgrid", "smtp", "none"] },
+        "provider": { "type": "string", "enum": ["resend", "sendgrid", "smtp", "none"] },
         "providerMessageId": { "type": "string", "maxLength": 200 },
         "lastError": { "type": "string", "maxLength": 500 },
         "sentAt": { "type": "string", "maxLength": 64 },

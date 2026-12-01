@@ -26,10 +26,6 @@ import {
 } from './lib/dualOrgPdf';
 import { auth, googleProvider, testFirestoreConnection } from './lib/firebase';
 import {
-  captureWorkspaceCredential,
-  clearWorkspaceAccessToken,
-} from './lib/workspaceBridge';
-import {
   APP_VERSION_CODE,
   APP_VERSION_NAME,
   isNativeAndroidApp,
@@ -190,7 +186,6 @@ export default function App() {
 
     const unsub = onIdTokenChanged(auth, async (fbUser) => {
       if (!fbUser || !fbUser.email) {
-        clearWorkspaceAccessToken();
         setUnverifiedEmail(null);
         didAutoRouteUidRef.current = null;
         // If Director is currently editing an inspection, keep their local state intact and prompt re-auth
@@ -317,8 +312,7 @@ export default function App() {
     setAuthNotice(null);
     setAuthLoading(true);
     try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      captureWorkspaceCredential(cred);
+      await signInWithPopup(auth, googleProvider);
       setSessionExpiredPrompt(false);
     } catch (err) {
       setAuthError(
@@ -432,8 +426,7 @@ export default function App() {
   const handleReauthenticate = async (): Promise<boolean> => {
     setAuthError(null);
     try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      captureWorkspaceCredential(cred);
+      await signInWithPopup(auth, googleProvider);
       setSessionExpiredPrompt(false);
       return true;
     } catch (err) {
@@ -445,7 +438,6 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
-    clearWorkspaceAccessToken();
     setSessionExpiredPrompt(false);
     setUnverifiedEmail(null);
     setAuthNotice(null);

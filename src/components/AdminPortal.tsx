@@ -72,11 +72,6 @@ import {
   uploadApkBinaryToStorage,
   writeAuditLog,
 } from '../lib/platformDb';
-import {
-  hasWorkspaceAccessToken,
-  reconnectGoogleWorkspace,
-  subscribeWorkspaceTokenChange,
-} from '../lib/workspaceBridge';
 import { AdminConfigPanels } from './AdminConfigPanels';
 import { AdminFirebaseDiagnosticsPanel } from './AdminFirebaseDiagnosticsPanel';
 import { GpsVerificationPanel } from './GpsVerificationPanel';
@@ -208,21 +203,10 @@ export function AdminPortal({
   const [physicalReports, setPhysicalReports] = useState<PhysicalInspectionReport[]>([]);
   const [emailProviderStatus, setEmailProviderStatus] = useState<{
     configured: boolean;
-    gmailOAuthSupported?: boolean;
     provider: string;
     senderFrom?: string;
   } | null>(null);
-  const [workspaceConnected, setWorkspaceConnected] = useState<boolean>(() =>
-    hasWorkspaceAccessToken()
-  );
   const [pendingResendJob, setPendingResendJob] = useState<EmailDeliveryJob | null>(null);
-
-  useEffect(() => {
-    setWorkspaceConnected(hasWorkspaceAccessToken());
-    return subscribeWorkspaceTokenChange(() => {
-      setWorkspaceConnected(hasWorkspaceAccessToken());
-    });
-  }, []);
   const [appReleaseForm, setAppReleaseForm] = useState<Omit<AppReleaseConfig, 'id' | 'updatedAt'>>({
     currentVersionName: '1.0.0',
     currentVersionCode: 100,
@@ -2679,47 +2663,26 @@ export function AdminPortal({
                 </button>
               </div>
 
-              {(emailProviderStatus || true) && (
-                <div
-                  className={`rounded-xl border p-3.5 text-xs flex flex-wrap items-center justify-between gap-3 ${
-                    emailProviderStatus?.configured || workspaceConnected
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                      : 'bg-blue-50 border-blue-200 text-blue-950'
-                  }`}
-                >
-                  {emailProviderStatus?.configured ? (
-                    <span>
-                      Active Email Transport:{' '}
-                      <strong className="uppercase">{emailProviderStatus.provider}</strong> (
-                      {emailProviderStatus.senderFrom})
-                    </span>
-                  ) : workspaceConnected ? (
-                    <span>
-                      <strong>Gmail &amp; Google Drive Connected:</strong> Automated PDF emails send directly via your verified Google account ({account.email}) with Drive backup active.
-                    </span>
-                  ) : (
-                    <>
-                      <span>
-                        <strong>Gmail Ready (No API Keys Needed):</strong> Connect your Google account permission for this session so outbox emails and PDF attachments send directly via Gmail.
-                      </span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const res = await reconnectGoogleWorkspace();
-                          setToast(
-                            res.ok
-                              ? 'Google Drive & Gmail connected for this session.'
-                              : res.error || 'Could not connect Google Drive & Gmail.'
-                          );
-                        }}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#0B1F3A] text-white font-bold hover:bg-[#132d52] cursor-pointer shrink-0"
-                      >
-                        Connect Google Drive &amp; Gmail
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
+              <div
+                className={`rounded-xl border p-3.5 text-xs flex flex-wrap items-center justify-between gap-3 ${
+                  emailProviderStatus?.configured
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                    : 'bg-blue-50 border-blue-200 text-blue-950'
+                }`}
+              >
+                {emailProviderStatus?.configured ? (
+                  <span>
+                    Active Email Transport:{' '}
+                    <strong className="uppercase">{emailProviderStatus.provider}</strong> (
+                    {emailProviderStatus.senderFrom})
+                  </span>
+                ) : (
+                  <span>
+                    <strong>Email Transport: Local &amp; Cloud PDF Archival Active.</strong>{' '}
+                    Official A4 PDF reports generate and archive in Cloud Outbox automatically; server SMTP/API relay can optionally be enabled in server runtime secrets.
+                  </span>
+                )}
+              </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-xs border-collapse">
@@ -3044,13 +3007,6 @@ export function AdminPortal({
                   setPendingResendJob(null);
                   setBusyAction(true);
                   try {
-                    if (!emailProviderStatus?.configured && !hasWorkspaceAccessToken()) {
-                      const authRes = await reconnectGoogleWorkspace();
-                      if (!authRes.ok) {
-                        setToast(authRes.error || 'Gmail authorization required before sending.');
-                        return;
-                      }
-                    }
                     let pdfBlob: Blob | undefined;
                     const matchedInsp = inspections.find((i) => i.id === job.inspectionId);
                     if (matchedInsp && onBuildPdfBlob) {

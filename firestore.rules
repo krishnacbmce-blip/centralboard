@@ -263,7 +263,7 @@ service cloud.firestore {
         && (!('pdfDownloadUrl' in data) || (data.pdfDownloadUrl is string && data.pdfDownloadUrl.size() <= 1000))
         && data.emailStatus in ['EMAIL_PENDING', 'EMAIL_SENT', 'EMAIL_FAILED', 'RETRYING']
         && (data.attempts is int || data.attempts is float)
-        && (!('provider' in data) || data.provider in ['gmail', 'resend', 'sendgrid', 'smtp', 'none'])
+        && (!('provider' in data) || data.provider in ['resend', 'sendgrid', 'smtp', 'none'])
         && (!('providerMessageId' in data) || (data.providerMessageId is string && data.providerMessageId.size() <= 200))
         && (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 500))
         && (!('orgAccessEmails' in data) || (data.orgAccessEmails is list && data.orgAccessEmails.size() <= 30 && (data.orgAccessEmails.size() == 0 || data.orgAccessEmails[0] is string)))
