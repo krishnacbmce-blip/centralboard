@@ -1,0 +1,981 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function authEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() && (
+        authEmail() == 'krishnamondal5452@gmail.com' ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin' &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true
+        )
+      );
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasUserDoc() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function inviteKey() {
+      return authEmail().replace('[^a-z0-9]', '_');
+    }
+
+    function hasActiveInvite() {
+      return exists(/databases/$(database)/documents/role_invites/$(inviteKey())) &&
+        get(/databases/$(database)/documents/role_invites/$(inviteKey())).data.active == true;
+    }
+
+    function inviteDoc() {
+      return get(/databases/$(database)/documents/role_invites/$(inviteKey())).data;
+    }
+
+    function isOrgAdminFor(orgId) {
+      return isVerifiedUser() && hasUserDoc() &&
+        userDoc().active == true &&
+        userDoc().role == 'org_admin' &&
+        (userDoc().assignedOrgId == orgId || userDoc().assignedOrgId == 'all');
+    }
+
+    function isReviewerFor(orgId) {
+      return isVerifiedUser() && hasUserDoc() &&
+        userDoc().active == true &&
+        userDoc().role == 'reviewer' &&
+        (userDoc().assignedOrgId == orgId || userDoc().assignedOrgId == 'all');
+    }
+
+    function isInspectorFor(orgId) {
+      return isVerifiedUser() && hasUserDoc() &&
+        userDoc().active == true &&
+        userDoc().role in ['inspector', 'reviewer'] &&
+        (userDoc().assignedOrgId == orgId || userDoc().assignedOrgId == 'all');
+    }
+
+    function canManageOrg(orgId) {
+      return isSuperAdmin() || isOrgAdminFor(orgId);
+    }
+
+    function canViewOrg(orgId) {
+      return isSuperAdmin() || isOrgAdminFor(orgId) || isReviewerFor(orgId) || isInspectorFor(orgId);
+    }
+
+    function hasOrgListAccess(data) {
+      return isSuperAdmin() ||
+        ('directorEmail' in data && data.directorEmail is string && data.directorEmail.lower() == authEmail()) ||
+        ('recipientEmail' in data && data.recipientEmail is string && data.recipientEmail.lower() == authEmail()) ||
+        ('assignedInspectorEmail' in data && data.assignedInspectorEmail is string && data.assignedInspectorEmail.lower() == authEmail()) ||
+        ('inspectorEmail' in data && data.inspectorEmail is string && data.inspectorEmail.lower() == authEmail()) ||
+        ('orgAccessEmails' in data && data.orgAccessEmails is list && data.orgAccessEmails.size() <= 30 && authEmail() in data.orgAccessEmails);
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'assignedOrgId', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'assignedOrgId', 'assignedCentreIds',
+          'designation', 'active', 'fcmToken', 'appVersion', 'platform', 'lastLoginAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['super_admin', 'org_admin', 'inspector', 'reviewer', 'director']
+        && data.assignedOrgId in ['all', 'cbmce', 'cbvsd']
+        && (!('assignedCentreIds' in data) || (data.assignedCentreIds is list && data.assignedCentreIds.size() <= 100 && (data.assignedCentreIds.size() == 0 || data.assignedCentreIds[0] is string)))
+        && (!('designation' in data) || (data.designation is string && data.designation.size() <= 120))
+        && (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512))
+        && (!('appVersion' in data) || (data.appVersion is string && data.appVersion.size() <= 40))
+        && (!('platform' in data) || (data.platform in ['web', 'android']))
+        && (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 64))
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrganization(data) {
+      return data.keys().hasAll(['id', 'organization_id', 'fullName', 'shortName', 'logoUrl', 'website', 'config', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'organization_id', 'fullName', 'shortName', 'logoUrl', 'website', 'config', 'orgAccessEmails', 'updatedAt'])
+        && data.id in ['cbmce', 'cbvsd']
+        && data.organization_id == data.id
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 200
+        && data.shortName is string && data.shortName.size() >= 2 && data.shortName.size() <= 20
+        && data.logoUrl is string && data.logoUrl.size() <= 500
+        && data.website is string && data.website.size() <= 200
+        && data.config is map
+        && (!('orgAccessEmails' in data) || (data.orgAccessEmails is list && data.orgAccessEmails.size() <= 30 && (data.orgAccessEmails.size() == 0 || data.orgAccessEmails[0] is string)))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCentre(data) {
+      return data.keys().hasAll([
+          'id', 'organization_id', 'centreCode', 'tempRegNumber', 'centreName',
+          'directorEmail', 'centreStatus', 'gpsStatus', 'gpsRadiusMeters', 'data',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'organization_id', 'centreCode', 'tempRegNumber', 'centreName',
+          'directorEmail', 'centreStatus', 'gpsStatus', 'gpsRadiusMeters', 'data',
+          'orgAccessEmails', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.organization_id in ['cbmce', 'cbvsd']
+        && data.centreCode is string && data.centreCode.size() >= 1 && data.centreCode.size() <= 80
+        && data.tempRegNumber is string && data.tempRegNumber.size() <= 80
+        && data.centreName is string && data.centreName.size() >= 1 && data.centreName.size() <= 200
+        && data.directorEmail is string && data.directorEmail.size() >= 3 && data.directorEmail.size() <= 180
+        && data.centreStatus in ['ACTIVE', 'PENDING', 'SUSPENDED', 'EXPIRED']
+        && data.gpsStatus in ['NOT_SUBMITTED', 'PENDING_VERIFICATION', 'APPROVED', 'REJECTED']
+        && (data.gpsRadiusMeters is int || data.gpsRadiusMeters is float)
+        && data.gpsRadiusMeters >= 10 && data.gpsRadiusMeters <= 5000
+        && data.data is map
+        && (!('orgAccessEmails' in data) || (data.orgAccessEmails is list && data.orgAccessEmails.size() <= 30 && (data.orgAccessEmails.size() == 0 || data.orgAccessEmails[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInspection(data) {
+      return data.keys().hasAll([
+          'id', 'inspectionId', 'organization_id', 'centreId', 'centreCode', 'centreName',
+          'ownerUid', 'directorEmail', 'status', 'formVersion', 'overallScore',
+          'reportData', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'inspectionId', 'organization_id', 'centreId', 'centreCode', 'centreName',
+          'ownerUid', 'directorEmail', 'status', 'formVersion', 'overallScore',
+          'assignedInspectorEmail', 'assignedInspectorName', 'inspectorStatus', 'emailDeliveryStatus',
+          'reportData', 'orgAccessEmails', 'createdAt', 'updatedAt', 'submittedAt'
+        ])
+        && isValidId(data.id)
+        && data.inspectionId is string && data.inspectionId.size() >= 1 && data.inspectionId.size() <= 80
+        && data.organization_id in ['cbmce', 'cbvsd']
+        && isValidId(data.centreId)
+        && data.centreCode is string && data.centreCode.size() >= 1 && data.centreCode.size() <= 80
+        && data.centreName is string && data.centreName.size() >= 1 && data.centreName.size() <= 200
+        && isValidId(data.ownerUid)
+        && data.directorEmail is string && data.directorEmail.size() >= 3 && data.directorEmail.size() <= 180
+        && data.status in ['draft', 'submitted', 'clarification_required', 'admin_reviewed', 'approved', 'rejected']
+        && (data.formVersion is int || data.formVersion is float)
+        && (data.overallScore is int || data.overallScore is float)
+        && data.overallScore >= 0 && data.overallScore <= 100
+        && (!('assignedInspectorEmail' in data) || data.assignedInspectorEmail == null || (data.assignedInspectorEmail is string && data.assignedInspectorEmail.size() <= 180))
+        && (!('assignedInspectorName' in data) || data.assignedInspectorName == null || (data.assignedInspectorName is string && data.assignedInspectorName.size() <= 120))
+        && (!('inspectorStatus' in data) || data.inspectorStatus in ['UNASSIGNED', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED'])
+        && (!('emailDeliveryStatus' in data) || data.emailDeliveryStatus in ['NOT_SENT', 'EMAIL_PENDING', 'EMAIL_SENT', 'EMAIL_FAILED', 'RETRYING'])
+        && data.reportData is map
+        && (!('orgAccessEmails' in data) || (data.orgAccessEmails is list && data.orgAccessEmails.size() <= 30 && (data.orgAccessEmails.size() == 0 || data.orgAccessEmails[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('submittedAt' in data) || data.submittedAt == null || (data.submittedAt is string && data.submittedAt.size() <= 64));
+    }
+
+    function isValidPhysicalInspection(data) {
+      return data.keys().hasAll([
+          'id', 'inspectionId', 'organization_id', 'centreId', 'centreCode', 'centreName',
+          'inspectorUid', 'inspectorEmail', 'inspectorName', 'status', 'checklistItems',
+          'findingsSummary', 'recommendation', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'inspectionId', 'organization_id', 'centreId', 'centreCode', 'centreName',
+          'inspectorUid', 'inspectorEmail', 'inspectorName', 'status', 'gpsVerification',
+          'checklistItems', 'findingsSummary', 'recommendation', 'inspectorSignatureDataUrl',
+          'photoCount', 'orgAccessEmails', 'submittedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.inspectionId)
+        && data.organization_id in ['cbmce', 'cbvsd']
+        && isValidId(data.centreId)
+        && data.centreCode is string && data.centreCode.size() >= 1 && data.centreCode.size() <= 80
+        && data.centreName is string && data.centreName.size() >= 1 && data.centreName.size() <= 200
+        && isValidId(data.inspectorUid)
+        && data.inspectorEmail is string && data.inspectorEmail.size() >= 3 && data.inspectorEmail.size() <= 180
+        && data.inspectorName is string && data.inspectorName.size() >= 1 && data.inspectorName.size() <= 120
+        && data.status in ['draft', 'submitted']
+        && (!('gpsVerification' in data) || data.gpsVerification == null || data.gpsVerification is map)
+        && data.checklistItems is list && data.checklistItems.size() <= 40 && (data.checklistItems.size() == 0 || data.checklistItems[0] is map)
+        && data.findingsSummary is string && data.findingsSummary.size() <= 2000
+        && data.recommendation in ['RECOMMEND_APPROVAL', 'RECOMMEND_REJECTION', 'FOLLOW_UP_REQUIRED']
+        && (!('inspectorSignatureDataUrl' in data) || (data.inspectorSignatureDataUrl is string && data.inspectorSignatureDataUrl.size() <= 200000))
+        && (!('photoCount' in data) || (data.photoCount is int || data.photoCount is float))
+        && (!('orgAccessEmails' in data) || (data.orgAccessEmails is list && data.orgAccessEmails.size() <= 30 && (data.orgAccessEmails.size() == 0 || data.orgAccessEmails[0] is string)))
+        && (!('submittedAt' in data) || data.submittedAt == null || (data.submittedAt is string && data.submittedAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmailOutbox(data) {
+      return data.keys().hasAll([
+          'id', 'idempotencyKey', 'inspectionId', 'organization_id', 'centreId', 'centreCode',
+          'directorEmail', 'recipients', 'subject', 'pdfStatus', 'pdfFileName',
+          'emailStatus', 'attempts', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'idempotencyKey', 'inspectionId', 'inspectionDisplayId', 'organization_id',
+          'centreId', 'centreCode', 'centreName', 'directorEmail', 'recipients', 'subject',
+          'pdfStatus', 'pdfFileName', 'pdfStoragePath', 'pdfDownloadUrl', 'emailStatus',
+          'attempts', 'provider', 'providerMessageId', 'lastError', 'orgAccessEmails',
+          'sentAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 3 && data.idempotencyKey.size() <= 160
+        && isValidId(data.inspectionId)
+        && data.organization_id in ['cbmce', 'cbvsd']
+        && isValidId(data.centreId)
+        && data.centreCode is string && data.centreCode.size() >= 1 && data.centreCode.size() <= 80
+        && data.directorEmail is string && data.directorEmail.size() >= 3 && data.directorEmail.size() <= 180
+        && data.recipients is list && data.recipients.size() >= 1 && data.recipients.size() <= 10 && data.recipients[0] is string
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 240
+        && data.pdfStatus in ['PENDING', 'PDF_GENERATED', 'FAILED']
+        && data.pdfFileName is string && data.pdfFileName.size() >= 1 && data.pdfFileName.size() <= 200
+        && (!('pdfStoragePath' in data) || (data.pdfStoragePath is string && data.pdfStoragePath.size() <= 300))
+        && (!('pdfDownloadUrl' in data) || (data.pdfDownloadUrl is string && data.pdfDownloadUrl.size() <= 1000))
+        && data.emailStatus in ['EMAIL_PENDING', 'EMAIL_SENT', 'EMAIL_FAILED', 'RETRYING']
+        && (data.attempts is int || data.attempts is float)
+        && (!('provider' in data) || data.provider in ['gmail', 'resend', 'sendgrid', 'smtp', 'none'])
+        && (!('providerMessageId' in data) || (data.providerMessageId is string && data.providerMessageId.size() <= 200))
+        && (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 500))
+        && (!('orgAccessEmails' in data) || (data.orgAccessEmails is list && data.orgAccessEmails.size() <= 30 && (data.orgAccessEmails.size() == 0 || data.orgAccessEmails[0] is string)))
+        && (!('sentAt' in data) || data.sentAt == null || (data.sentAt is string && data.sentAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAsset(data, parentInspId) {
+      return data.keys().hasAll([
+          'id', 'inspectionId', 'organization_id', 'ownerUid', 'directorEmail',
+          'kind', 'categoryKey', 'isSensitive', 'dataUrl', 'metadata', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'inspectionId', 'organization_id', 'ownerUid', 'directorEmail',
+          'kind', 'categoryKey', 'isSensitive', 'dataUrl', 'storagePath', 'downloadUrl',
+          'metadata', 'orgAccessEmails', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.inspectionId == parentInspId
+        && data.organization_id in ['cbmce', 'cbvsd']
+        && isValidId(data.ownerUid)
+        && data.directorEmail is string && data.directorEmail.size() <= 180
+        && data.kind in ['photo', 'signature', 'identity_doc']
+        && data.categoryKey is string && data.categoryKey.size() >= 1 && data.categoryKey.size() <= 100
+        && data.isSensitive is bool
+        && data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 550000
+        && (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 300))
+        && (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() <= 1000))
+        && data.metadata is map
+        && (!('orgAccessEmails' in data) || (data.orgAccessEmails is list && data.orgAccessEmails.size() <= 30 && (data.orgAccessEmails.size() == 0 || data.orgAccessEmails[0] is string)))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReportRecord(data, parentInspId) {
+      return data.keys().hasAll([
+          'id', 'inspectionId', 'organization_id', 'centreId', 'centreCode',
+          'ownerUid', 'directorEmail', 'fileName', 'copyMode', 'generatedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'inspectionId', 'organization_id', 'centreId', 'centreCode',
+          'ownerUid', 'directorEmail', 'fileName', 'copyMode', 'storagePath',
+          'downloadUrl', 'generatedAt', 'orgAccessEmails', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.inspectionId == parentInspId
+        && data.organization_id in ['cbmce', 'cbvsd']
+        && isValidId(data.centreId)
+        && data.centreCode is string && data.centreCode.size() >= 1 && data.centreCode.size() <= 80
+        && isValidId(data.ownerUid)
+        && data.directorEmail is string && data.directorEmail.size() <= 180
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.copyMode in ['director_copy', 'admin_copy']
+        && (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 300))
+        && (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() <= 1000))
+        && data.generatedAt is string && data.generatedAt.size() <= 64
+        && (!('orgAccessEmails' in data) || (data.orgAccessEmails is list && data.orgAccessEmails.size() <= 30 && (data.orgAccessEmails.size() == 0 || data.orgAccessEmails[0] is string)))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGpsEvent(data) {
+      return data.keys().hasAll([
+          'id', 'organization_id', 'centreCode', 'directorEmail', 'eventType',
+          'lat', 'lng', 'accuracy', 'distanceMeters', 'withinRadius', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'organization_id', 'centreCode', 'directorEmail', 'inspectionId',
+          'eventType', 'lat', 'lng', 'accuracy', 'distanceMeters', 'withinRadius',
+          'suspiciousFlags', 'orgAccessEmails', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.organization_id in ['cbmce', 'cbvsd']
+        && data.centreCode is string && data.centreCode.size() <= 80
+        && data.directorEmail is string && data.directorEmail.size() <= 180
+        && data.eventType is string && data.eventType.size() <= 60
+        && (data.lat is int || data.lat is float)
+        && (data.lng is int || data.lng is float)
+        && (data.accuracy is int || data.accuracy is float)
+        && (data.distanceMeters is int || data.distanceMeters is float)
+        && data.withinRadius is bool
+        && (!('suspiciousFlags' in data) || (data.suspiciousFlags is list && data.suspiciousFlags.size() <= 10 && (data.suspiciousFlags.size() == 0 || data.suspiciousFlags[0] is string)))
+        && (!('orgAccessEmails' in data) || (data.orgAccessEmails is list && data.orgAccessEmails.size() <= 30 && (data.orgAccessEmails.size() == 0 || data.orgAccessEmails[0] is string)))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCertificate(data) {
+      return data.keys().hasAll([
+          'id', 'organization_id', 'centreCode', 'centreName', 'certificateNumber',
+          'inspectionId', 'directorEmail', 'issueDate', 'validUntil', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'organization_id', 'centreCode', 'centreName', 'registrationNumber',
+          'certificateNumber', 'inspectionId', 'directorEmail', 'issueDate',
+          'validUntil', 'authorizedSignatory', 'uploadedFileDataUrl', 'uploadedFileName',
+          'orgAccessEmails', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.organization_id in ['cbmce', 'cbvsd']
+        && data.centreCode is string && data.centreCode.size() >= 1 && data.centreCode.size() <= 80
+        && data.centreName is string && data.centreName.size() >= 1 && data.centreName.size() <= 200
+        && data.certificateNumber is string && data.certificateNumber.size() >= 1 && data.certificateNumber.size() <= 80
+        && isValidId(data.inspectionId)
+        && data.directorEmail is string && data.directorEmail.size() <= 180
+        && data.issueDate is string && data.issueDate.size() <= 32
+        && data.validUntil is string && data.validUntil.size() <= 32
+        && (!('uploadedFileDataUrl' in data) || data.uploadedFileDataUrl == null || (data.uploadedFileDataUrl is string && data.uploadedFileDataUrl.size() <= 550000))
+        && (!('orgAccessEmails' in data) || (data.orgAccessEmails is list && data.orgAccessEmails.size() <= 30 && (data.orgAccessEmails.size() == 0 || data.orgAccessEmails[0] is string)))
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: users ---
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isSuperAdmin());
+      allow list: if isSuperAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().uid == request.auth.uid &&
+            incoming().email.lower() == authEmail() &&
+            incoming().active == true &&
+            (
+              (incoming().role == 'director' && incoming().assignedOrgId in ['all', 'cbmce', 'cbvsd']) ||
+              (
+                hasActiveInvite() &&
+                incoming().role == inviteDoc().role &&
+                incoming().assignedOrgId == inviteDoc().assignedOrgId
+              )
+            )
+          )
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().assignedOrgId == existing().assignedOrgId &&
+            incoming().active == existing().active &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'designation', 'fcmToken', 'appVersion', 'platform', 'lastLoginAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // --- Collection: role_invites ---
+    match /role_invites/{inviteId} {
+      allow get: if isVerifiedUser() && isValidId(inviteId) && (isSuperAdmin() || inviteId == inviteKey());
+      allow list: if isSuperAdmin() || (isVerifiedUser() && existing().email is string && existing().email.lower() == authEmail());
+      allow create, update: if isSuperAdmin()
+        && isValidId(inviteId)
+        && incoming().keys().hasAll(['id', 'email', 'displayName', 'role', 'assignedOrgId', 'active', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly([
+          'id', 'email', 'displayName', 'role', 'assignedOrgId', 'assignedCentreIds',
+          'designation', 'active', 'createdAt', 'updatedAt'
+        ])
+        && incoming().id == inviteId
+        && incoming().email is string && incoming().email.size() >= 3 && incoming().email.size() <= 180
+        && incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 120
+        && incoming().role in ['super_admin', 'org_admin', 'inspector', 'reviewer', 'director']
+        && incoming().assignedOrgId in ['all', 'cbmce', 'cbvsd']
+        && (!('assignedCentreIds' in incoming()) || (incoming().assignedCentreIds is list && incoming().assignedCentreIds.size() <= 100 && (incoming().assignedCentreIds.size() == 0 || incoming().assignedCentreIds[0] is string)))
+        && incoming().active is bool
+        && incoming().updatedAt == request.time;
+      allow delete: if isSuperAdmin() && isValidId(inviteId);
+    }
+
+    // --- Collection: organizations ---
+    match /organizations/{orgId} {
+      allow get: if orgId in ['cbmce', 'cbvsd'];
+      allow list: if existing().organization_id in ['cbmce', 'cbvsd'];
+      allow create, update: if canManageOrg(orgId)
+        && isValidOrganization(incoming())
+        && incoming().id == orgId
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // --- Collection: centres ---
+    match /centres/{centreId} {
+      allow get: if isVerifiedUser() && isValidId(centreId) && (
+        resource == null ||
+        canViewOrg(existing().organization_id) ||
+        existing().directorEmail.lower() == authEmail()
+      );
+      allow list: if isVerifiedUser() && (
+        hasOrgListAccess(existing()) ||
+        isInspectorFor(existing().organization_id) ||
+        isOrgAdminFor(existing().organization_id)
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(centreId)
+        && isValidCentre(incoming())
+        && incoming().id == centreId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canManageOrg(incoming().organization_id);
+
+      allow update: if isVerifiedUser()
+        && isValidId(centreId)
+        && isValidCentre(incoming())
+        && incoming().id == existing().id
+        && incoming().organization_id == existing().organization_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          canManageOrg(existing().organization_id) ||
+          (
+            existing().directorEmail.lower() == authEmail() &&
+            incoming().centreCode == existing().centreCode &&
+            incoming().directorEmail == existing().directorEmail &&
+            incoming().centreStatus == existing().centreStatus &&
+            incoming().gpsRadiusMeters == existing().gpsRadiusMeters &&
+            incoming().gpsStatus == 'PENDING_VERIFICATION' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['gpsStatus', 'data', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSuperAdmin() && isValidId(centreId);
+    }
+
+    // --- Collection: inspections (Inspectors can READ assigned org/tasks ONLY, NEVER edit Director submission) ---
+    match /inspections/{inspectionId} {
+      allow get: if isVerifiedUser() && isValidId(inspectionId) && (
+        resource == null ||
+        canViewOrg(existing().organization_id) ||
+        existing().directorEmail.lower() == authEmail()
+      );
+      allow list: if isVerifiedUser() && (
+        hasOrgListAccess(existing()) ||
+        isOrgAdminFor(existing().organization_id) ||
+        isInspectorFor(existing().organization_id)
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(inspectionId)
+        && isValidInspection(incoming())
+        && incoming().id == inspectionId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status in ['draft', 'submitted']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/centres/$(incoming().centreId))
+        && get(/databases/$(database)/documents/centres/$(incoming().centreId)).data.organization_id == incoming().organization_id
+        && (
+          isSuperAdmin() ||
+          (
+            incoming().directorEmail.lower() == authEmail() &&
+            get(/databases/$(database)/documents/centres/$(incoming().centreId)).data.directorEmail.lower() == authEmail()
+          )
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(inspectionId)
+        && isValidInspection(incoming())
+        && incoming().id == existing().id
+        && incoming().organization_id == existing().organization_id
+        && incoming().centreId == existing().centreId
+        && (
+          incoming().ownerUid == existing().ownerUid ||
+          (
+            (isSuperAdmin() || existing().directorEmail.lower() == authEmail()) &&
+            incoming().ownerUid == request.auth.uid
+          )
+        )
+        && incoming().directorEmail == existing().directorEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (
+            isOrgAdminFor(existing().organization_id) &&
+            incoming().status in ['submitted', 'clarification_required', 'admin_reviewed'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reportData', 'assignedInspectorEmail', 'assignedInspectorName',
+              'inspectorStatus', 'emailDeliveryStatus', 'orgAccessEmails', 'updatedAt'
+            ])
+          ) ||
+          (
+            (existing().ownerUid == request.auth.uid || existing().directorEmail.lower() == authEmail()) &&
+            existing().status in ['draft', 'clarification_required'] &&
+            incoming().status in ['draft', 'clarification_required', 'submitted'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'ownerUid', 'formVersion', 'overallScore', 'emailDeliveryStatus',
+              'reportData', 'orgAccessEmails', 'updatedAt', 'submittedAt'
+            ])
+          ) ||
+          (
+            (existing().ownerUid == request.auth.uid || existing().directorEmail.lower() == authEmail()) &&
+            existing().status == 'submitted' &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['emailDeliveryStatus', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(inspectionId)
+        && (
+          isSuperAdmin() ||
+          ((existing().ownerUid == request.auth.uid || existing().directorEmail.lower() == authEmail()) && existing().status == 'draft')
+        );
+
+      // --- Subcollection: media ---
+      match /media/{mediaId} {
+        allow get: if isVerifiedUser()
+          && isValidId(inspectionId)
+          && isValidId(mediaId)
+          && (
+            resource == null ||
+            isSuperAdmin() ||
+            isOrgAdminFor(existing().organization_id) ||
+            existing().directorEmail.lower() == authEmail() ||
+            (isInspectorFor(existing().organization_id) && existing().isSensitive == false)
+          );
+
+        allow list: if isVerifiedUser() && (
+          hasOrgListAccess(existing()) ||
+          isOrgAdminFor(existing().organization_id) ||
+          (isInspectorFor(existing().organization_id) && existing().isSensitive == false)
+        );
+
+        allow create: if isVerifiedUser()
+          && isValidId(inspectionId)
+          && isValidId(mediaId)
+          && isValidMediaAsset(incoming(), inspectionId)
+          && incoming().id == mediaId
+          && incoming().ownerUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/inspections/$(inspectionId))
+          && getAfter(/databases/$(database)/documents/inspections/$(inspectionId)).data.organization_id == incoming().organization_id
+          && (
+            isSuperAdmin() ||
+            (
+              incoming().directorEmail.lower() == authEmail() &&
+              (
+                getAfter(/databases/$(database)/documents/inspections/$(inspectionId)).data.ownerUid == request.auth.uid ||
+                getAfter(/databases/$(database)/documents/inspections/$(inspectionId)).data.directorEmail.lower() == authEmail()
+              ) &&
+              getAfter(/databases/$(database)/documents/inspections/$(inspectionId)).data.status in ['draft', 'clarification_required']
+            )
+          );
+
+        allow update: if isVerifiedUser()
+          && isValidId(inspectionId)
+          && isValidId(mediaId)
+          && isValidMediaAsset(incoming(), inspectionId)
+          && incoming().id == existing().id
+          && incoming().inspectionId == existing().inspectionId
+          && incoming().organization_id == existing().organization_id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().directorEmail == existing().directorEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['storagePath', 'downloadUrl', 'dataUrl', 'orgAccessEmails'])
+          && (
+            isSuperAdmin() ||
+            (
+              (existing().ownerUid == request.auth.uid || existing().directorEmail.lower() == authEmail()) &&
+              get(/databases/$(database)/documents/inspections/$(inspectionId)).data.status in ['draft', 'clarification_required']
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(inspectionId)
+          && isValidId(mediaId)
+          && (
+            isSuperAdmin() ||
+            (
+              (existing().ownerUid == request.auth.uid || existing().directorEmail.lower() == authEmail()) &&
+              get(/databases/$(database)/documents/inspections/$(inspectionId)).data.status in ['draft', 'clarification_required']
+            )
+          );
+      }
+
+      // --- Subcollection: reports ---
+      match /reports/{reportId} {
+        allow get: if isVerifiedUser()
+          && isValidId(inspectionId)
+          && isValidId(reportId)
+          && (
+            resource == null ||
+            canViewOrg(existing().organization_id) ||
+            existing().directorEmail.lower() == authEmail()
+          );
+
+        allow list: if isVerifiedUser() && (
+          hasOrgListAccess(existing()) ||
+          isOrgAdminFor(existing().organization_id)
+        );
+
+        allow create: if isVerifiedUser()
+          && isValidId(inspectionId)
+          && isValidId(reportId)
+          && isValidReportRecord(incoming(), inspectionId)
+          && incoming().id == reportId
+          && incoming().createdAt == request.time
+          && (
+            canManageOrg(incoming().organization_id) ||
+            (
+              incoming().ownerUid == request.auth.uid &&
+              incoming().directorEmail.lower() == authEmail() &&
+              exists(/databases/$(database)/documents/inspections/$(inspectionId)) &&
+              (
+                get(/databases/$(database)/documents/inspections/$(inspectionId)).data.ownerUid == request.auth.uid ||
+                get(/databases/$(database)/documents/inspections/$(inspectionId)).data.directorEmail.lower() == authEmail()
+              ) &&
+              get(/databases/$(database)/documents/inspections/$(inspectionId)).data.organization_id == incoming().organization_id
+            )
+          );
+
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Collection: physical_inspections (Independent Inspector field verification reports) ---
+    match /physical_inspections/{reportId} {
+      allow get: if isVerifiedUser() && isValidId(reportId) && (
+        resource == null ||
+        isSuperAdmin() ||
+        isOrgAdminFor(existing().organization_id) ||
+        existing().inspectorUid == request.auth.uid ||
+        existing().inspectorEmail.lower() == authEmail()
+      );
+      allow list: if isVerifiedUser() && (
+        hasOrgListAccess(existing()) ||
+        isOrgAdminFor(existing().organization_id) ||
+        existing().inspectorUid == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidPhysicalInspection(incoming())
+        && incoming().id == reportId
+        && incoming().inspectorUid == request.auth.uid
+        && incoming().inspectorEmail.lower() == authEmail()
+        && (isInspectorFor(incoming().organization_id) || canManageOrg(incoming().organization_id))
+        && exists(/databases/$(database)/documents/inspections/$(incoming().inspectionId))
+        && get(/databases/$(database)/documents/inspections/$(incoming().inspectionId)).data.organization_id == incoming().organization_id
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidPhysicalInspection(incoming())
+        && incoming().id == existing().id
+        && incoming().inspectionId == existing().inspectionId
+        && incoming().organization_id == existing().organization_id
+        && incoming().inspectorUid == existing().inspectorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (
+            existing().inspectorUid == request.auth.uid &&
+            existing().status == 'draft' &&
+            incoming().status in ['draft', 'submitted'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'gpsVerification', 'checklistItems', 'findingsSummary',
+              'recommendation', 'inspectorSignatureDataUrl', 'photoCount',
+              'orgAccessEmails', 'submittedAt', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSuperAdmin() && isValidId(reportId);
+
+      match /media/{mediaId} {
+        allow get: if isVerifiedUser() && isValidId(reportId) && isValidId(mediaId) && (
+          resource == null ||
+          isSuperAdmin() ||
+          isOrgAdminFor(existing().organization_id) ||
+          existing().ownerUid == request.auth.uid
+        );
+        allow list: if isVerifiedUser() && (
+          hasOrgListAccess(existing()) ||
+          isOrgAdminFor(existing().organization_id) ||
+          existing().ownerUid == request.auth.uid
+        );
+        allow create: if isVerifiedUser()
+          && isValidId(reportId)
+          && isValidId(mediaId)
+          && isValidMediaAsset(incoming(), reportId)
+          && incoming().id == mediaId
+          && incoming().ownerUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/physical_inspections/$(reportId))
+          && get(/databases/$(database)/documents/physical_inspections/$(reportId)).data.inspectorUid == request.auth.uid
+          && get(/databases/$(database)/documents/physical_inspections/$(reportId)).data.status == 'draft';
+        allow update, delete: if isSuperAdmin();
+      }
+    }
+
+    // --- Collection: email_outbox (Transactional email delivery tracking) ---
+    match /email_outbox/{jobId} {
+      allow get: if isVerifiedUser() && isValidId(jobId) && (
+        resource == null ||
+        isSuperAdmin() ||
+        isOrgAdminFor(existing().organization_id) ||
+        existing().directorEmail.lower() == authEmail()
+      );
+      allow list: if isVerifiedUser() && (
+        hasOrgListAccess(existing()) ||
+        isOrgAdminFor(existing().organization_id)
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidEmailOutbox(incoming())
+        && incoming().id == jobId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          canManageOrg(incoming().organization_id) ||
+          (
+            exists(/databases/$(database)/documents/inspections/$(incoming().inspectionId)) &&
+            (
+              get(/databases/$(database)/documents/inspections/$(incoming().inspectionId)).data.ownerUid == request.auth.uid ||
+              get(/databases/$(database)/documents/inspections/$(incoming().inspectionId)).data.directorEmail.lower() == authEmail()
+            )
+          )
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidEmailOutbox(incoming())
+        && incoming().id == existing().id
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().inspectionId == existing().inspectionId
+        && incoming().organization_id == existing().organization_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          canManageOrg(existing().organization_id) ||
+          (
+            existing().directorEmail.lower() == authEmail() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'pdfStatus', 'pdfStoragePath', 'pdfDownloadUrl', 'emailStatus',
+              'attempts', 'provider', 'providerMessageId', 'lastError', 'sentAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // --- Collection: app_config (Mobile APK version config) ---
+    match /app_config/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if isSignedIn() && existing().id == 'mobile_apk';
+      allow create, update: if isSuperAdmin()
+        && isValidId(docId)
+        && incoming().keys().hasAll([
+          'id', 'currentVersionName', 'currentVersionCode', 'minSupportedVersionCode',
+          'apkDownloadUrl', 'forceUpdate', 'updatedBy', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'id', 'currentVersionName', 'currentVersionCode', 'minSupportedVersionCode',
+          'apkDownloadUrl', 'releaseNotes', 'forceUpdate', 'updatedBy', 'updatedAt'
+        ])
+        && incoming().id == docId
+        && incoming().currentVersionName is string && incoming().currentVersionName.size() <= 40
+        && (incoming().currentVersionCode is int || incoming().currentVersionCode is float)
+        && (incoming().minSupportedVersionCode is int || incoming().minSupportedVersionCode is float)
+        && incoming().apkDownloadUrl is string && incoming().apkDownloadUrl.size() <= 1000
+        && incoming().forceUpdate is bool
+        && incoming().updatedBy is string && incoming().updatedBy.size() <= 180
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // --- Collection: gps_events (Immutable) ---
+    match /gps_events/{eventId} {
+      allow get: if isVerifiedUser() && isValidId(eventId) && (
+        resource == null ||
+        canViewOrg(existing().organization_id) ||
+        existing().directorEmail.lower() == authEmail()
+      );
+      allow list: if isVerifiedUser() && (
+        hasOrgListAccess(existing()) ||
+        isOrgAdminFor(existing().organization_id)
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(eventId)
+        && isValidGpsEvent(incoming())
+        && incoming().id == eventId
+        && (
+          incoming().directorEmail.lower() == authEmail() ||
+          canManageOrg(incoming().organization_id) ||
+          isInspectorFor(incoming().organization_id)
+        )
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // --- Collection: terms_acceptances (Immutable) ---
+    match /terms_acceptances/{acceptanceId} {
+      allow get: if isVerifiedUser() && isValidId(acceptanceId) && (
+        resource == null ||
+        canViewOrg(existing().organization_id) ||
+        existing().directorEmail.lower() == authEmail()
+      );
+      allow list: if isVerifiedUser() && hasOrgListAccess(existing());
+      allow create: if isVerifiedUser()
+        && isValidId(acceptanceId)
+        && incoming().keys().hasAll(['id', 'organization_id', 'centreCode', 'directorEmail', 'acceptedVersion', 'acceptedAt', 'status', 'createdAt'])
+        && incoming().keys().hasOnly(['id', 'organization_id', 'centreCode', 'directorEmail', 'acceptedVersion', 'acceptedAt', 'status', 'orgAccessEmails', 'createdAt'])
+        && incoming().id == acceptanceId
+        && incoming().organization_id in ['cbmce', 'cbvsd']
+        && incoming().centreCode is string && incoming().centreCode.size() <= 80
+        && (isSuperAdmin() || (incoming().directorEmail is string && incoming().directorEmail.lower() == authEmail()))
+        && incoming().acceptedVersion is string && incoming().acceptedVersion.size() <= 40
+        && incoming().acceptedAt is string && incoming().acceptedAt.size() <= 64
+        && incoming().status is string && incoming().status.size() <= 40
+        && (!('orgAccessEmails' in incoming()) || (incoming().orgAccessEmails is list && incoming().orgAccessEmails.size() <= 30 && (incoming().orgAccessEmails.size() == 0 || incoming().orgAccessEmails[0] is string)))
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // --- Collection: certificates (Only Super Admin can issue) ---
+    match /certificates/{certificateId} {
+      allow get: if isVerifiedUser() && isValidId(certificateId) && (
+        resource == null ||
+        canViewOrg(existing().organization_id) ||
+        existing().directorEmail.lower() == authEmail()
+      );
+      allow list: if isVerifiedUser() && (
+        hasOrgListAccess(existing()) ||
+        isOrgAdminFor(existing().organization_id)
+      );
+      allow create: if isSuperAdmin()
+        && isValidId(certificateId)
+        && isValidCertificate(incoming())
+        && incoming().id == certificateId
+        && incoming().createdAt == request.time;
+      allow update: if isSuperAdmin()
+        && isValidId(certificateId)
+        && isValidCertificate(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isSuperAdmin() && isValidId(certificateId);
+    }
+
+    // --- Collection: notifications ---
+    match /notifications/{notifId} {
+      allow get: if isVerifiedUser() && isValidId(notifId) && (
+        resource == null ||
+        canViewOrg(existing().organization_id) ||
+        existing().recipientEmail.lower() == authEmail()
+      );
+      allow list: if isVerifiedUser() && (
+        hasOrgListAccess(existing()) ||
+        existing().recipientEmail.lower() == authEmail()
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(notifId)
+        && incoming().keys().hasAll(['id', 'organization_id', 'recipientEmail', 'title', 'message', 'read', 'createdAt'])
+        && incoming().keys().hasOnly(['id', 'organization_id', 'recipientEmail', 'recipientRole', 'title', 'message', 'read', 'orgAccessEmails', 'createdAt'])
+        && incoming().id == notifId
+        && incoming().organization_id in ['cbmce', 'cbvsd']
+        && incoming().recipientEmail is string && incoming().recipientEmail.size() <= 180
+        && (!('recipientRole' in incoming()) || (incoming().recipientRole is string && incoming().recipientRole.size() <= 40))
+        && incoming().title is string && incoming().title.size() <= 160
+        && incoming().message is string && incoming().message.size() <= 500
+        && incoming().read is bool
+        && (!('orgAccessEmails' in incoming()) || (incoming().orgAccessEmails is list && incoming().orgAccessEmails.size() <= 30 && (incoming().orgAccessEmails.size() == 0 || incoming().orgAccessEmails[0] is string)))
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(notifId)
+        && (existing().recipientEmail.lower() == authEmail() || canManageOrg(existing().organization_id))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        && incoming().read is bool;
+      allow delete: if false;
+    }
+
+    // --- Collection: audit_logs (Immutable) ---
+    match /audit_logs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId) && (
+        resource == null ||
+        isSuperAdmin() ||
+        (existing().organization_id in ['cbmce', 'cbvsd'] && isOrgAdminFor(existing().organization_id))
+      );
+      allow list: if isVerifiedUser() && (
+        hasOrgListAccess(existing()) ||
+        (existing().organization_id in ['cbmce', 'cbvsd'] && isOrgAdminFor(existing().organization_id))
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && incoming().keys().hasAll(['id', 'organization_id', 'actorEmail', 'actorRole', 'action', 'details', 'createdAt'])
+        && incoming().keys().hasOnly(['id', 'organization_id', 'actorEmail', 'actorRole', 'action', 'targetType', 'targetId', 'details', 'orgAccessEmails', 'createdAt'])
+        && incoming().id == logId
+        && incoming().organization_id in ['all', 'cbmce', 'cbvsd']
+        && incoming().actorEmail is string && incoming().actorEmail.lower() == authEmail()
+        && incoming().actorRole is string && incoming().actorRole.size() <= 40
+        && incoming().action is string && incoming().action.size() <= 100
+        && incoming().details is string && incoming().details.size() <= 600
+        && (!('orgAccessEmails' in incoming()) || (incoming().orgAccessEmails is list && incoming().orgAccessEmails.size() <= 30 && (incoming().orgAccessEmails.size() == 0 || incoming().orgAccessEmails[0] is string)))
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // --- Collection: test ---
+    match /test/connection {
+      allow get: if true;
+    }
+  }
+}

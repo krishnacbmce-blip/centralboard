@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CBMCE CBVSD Inspection</string>
+    <string name="title_activity_main">CBMCE CBVSD Inspection</string>
+    <string name="package_name">com.cbmce.cbvsd.inspection</string>
+    <string name="custom_url_scheme">com.cbmce.cbvsd.inspection</string>
+</resources>

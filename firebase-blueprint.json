@@ -1,0 +1,315 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Platform user profile with server-enforced RBAC role and organization assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 180 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "org_admin", "inspector", "reviewer", "director"] },
+        "assignedOrgId": { "type": "string", "enum": ["all", "cbmce", "cbvsd"] },
+        "assignedCentreIds": { "type": "array" },
+        "designation": { "type": "string", "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "fcmToken": { "type": "string", "maxLength": 512 },
+        "appVersion": { "type": "string", "maxLength": 40 },
+        "platform": { "type": "string", "enum": ["web", "android"] },
+        "lastLoginAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "assignedOrgId", "active", "createdAt", "updatedAt"]
+    },
+    "OrganizationConfig": {
+      "title": "OrganizationConfig",
+      "description": "Independent organization configuration space for CBMCE or CBVSD including branding, T&C, forms, labs, equipment, photo/doc rules, and draft retention.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["cbmce", "cbvsd"] },
+        "organization_id": { "type": "string", "enum": ["cbmce", "cbvsd"] },
+        "fullName": { "type": "string", "maxLength": 200 },
+        "shortName": { "type": "string", "maxLength": 20 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "website": { "type": "string", "maxLength": 200 },
+        "config": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "organization_id", "fullName", "shortName", "logoUrl", "website", "config", "updatedAt"]
+    },
+    "CentreRecord": {
+      "title": "CentreRecord",
+      "description": "Registered study centre belonging to exactly one organization.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organization_id": { "type": "string", "enum": ["cbmce", "cbvsd"] },
+        "centreCode": { "type": "string", "maxLength": 80 },
+        "tempRegNumber": { "type": "string", "maxLength": 80 },
+        "centreName": { "type": "string", "maxLength": 200 },
+        "directorEmail": { "type": "string", "maxLength": 180 },
+        "centreStatus": { "type": "string", "enum": ["ACTIVE", "PENDING", "SUSPENDED", "EXPIRED"] },
+        "gpsStatus": { "type": "string", "enum": ["NOT_SUBMITTED", "PENDING_VERIFICATION", "APPROVED", "REJECTED"] },
+        "gpsRadiusMeters": { "type": "number" },
+        "data": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "organization_id", "centreCode", "tempRegNumber", "centreName",
+        "directorEmail", "centreStatus", "gpsStatus", "gpsRadiusMeters", "data",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "InspectionSubmission": {
+      "title": "InspectionSubmission",
+      "description": "Centre self-inspection record with organization isolation and two-stage approval.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inspectionId": { "type": "string", "maxLength": 80 },
+        "organization_id": { "type": "string", "enum": ["cbmce", "cbvsd"] },
+        "centreId": { "type": "string", "maxLength": 128 },
+        "centreCode": { "type": "string", "maxLength": 80 },
+        "centreName": { "type": "string", "maxLength": 200 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "directorEmail": { "type": "string", "maxLength": 180 },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "submitted", "clarification_required", "admin_reviewed", "approved", "rejected"]
+        },
+        "formVersion": { "type": "number" },
+        "overallScore": { "type": "number" },
+        "assignedInspectorEmail": { "type": "string", "maxLength": 180 },
+        "assignedInspectorName": { "type": "string", "maxLength": 120 },
+        "inspectorStatus": { "type": "string", "enum": ["UNASSIGNED", "ASSIGNED", "IN_PROGRESS", "COMPLETED"] },
+        "emailDeliveryStatus": { "type": "string", "enum": ["NOT_SENT", "EMAIL_PENDING", "EMAIL_SENT", "EMAIL_FAILED", "RETRYING"] },
+        "reportData": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "inspectionId", "organization_id", "centreId", "centreCode", "centreName",
+        "ownerUid", "directorEmail", "status", "formVersion", "overallScore",
+        "reportData", "createdAt", "updatedAt"
+      ]
+    },
+    "PhysicalInspectionReport": {
+      "title": "PhysicalInspectionReport",
+      "description": "Independent on-site verification report submitted by an assigned Inspector without modifying Director submission.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inspectionId": { "type": "string", "maxLength": 128 },
+        "organization_id": { "type": "string", "enum": ["cbmce", "cbvsd"] },
+        "centreId": { "type": "string", "maxLength": 128 },
+        "centreCode": { "type": "string", "maxLength": 80 },
+        "centreName": { "type": "string", "maxLength": 200 },
+        "inspectorUid": { "type": "string", "maxLength": 128 },
+        "inspectorEmail": { "type": "string", "maxLength": 180 },
+        "inspectorName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["draft", "submitted"] },
+        "gpsVerification": { "type": "object" },
+        "checklistItems": { "type": "array" },
+        "findingsSummary": { "type": "string", "maxLength": 2000 },
+        "recommendation": { "type": "string", "enum": ["RECOMMEND_APPROVAL", "RECOMMEND_REJECTION", "FOLLOW_UP_REQUIRED"] },
+        "inspectorSignatureDataUrl": { "type": "string", "maxLength": 200000 },
+        "photoCount": { "type": "number" },
+        "submittedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "inspectionId", "organization_id", "centreId", "centreCode", "centreName",
+        "inspectorUid", "inspectorEmail", "inspectorName", "status", "checklistItems",
+        "findingsSummary", "recommendation", "createdAt", "updatedAt"
+      ]
+    },
+    "EmailDeliveryJob": {
+      "title": "EmailDeliveryJob",
+      "description": "Idempotent transactional PDF email delivery status and retry log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idempotencyKey": { "type": "string", "maxLength": 160 },
+        "inspectionId": { "type": "string", "maxLength": 128 },
+        "inspectionDisplayId": { "type": "string", "maxLength": 80 },
+        "organization_id": { "type": "string", "enum": ["cbmce", "cbvsd"] },
+        "centreId": { "type": "string", "maxLength": 128 },
+        "centreCode": { "type": "string", "maxLength": 80 },
+        "centreName": { "type": "string", "maxLength": 200 },
+        "directorEmail": { "type": "string", "maxLength": 180 },
+        "recipients": { "type": "array" },
+        "subject": { "type": "string", "maxLength": 240 },
+        "pdfStatus": { "type": "string", "enum": ["PENDING", "PDF_GENERATED", "FAILED"] },
+        "pdfFileName": { "type": "string", "maxLength": 200 },
+        "pdfStoragePath": { "type": "string", "maxLength": 300 },
+        "pdfDownloadUrl": { "type": "string", "maxLength": 1000 },
+        "emailStatus": { "type": "string", "enum": ["EMAIL_PENDING", "EMAIL_SENT", "EMAIL_FAILED", "RETRYING"] },
+        "attempts": { "type": "number" },
+        "provider": { "type": "string", "enum": ["gmail", "resend", "sendgrid", "smtp", "none"] },
+        "providerMessageId": { "type": "string", "maxLength": 200 },
+        "lastError": { "type": "string", "maxLength": 500 },
+        "sentAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "idempotencyKey", "inspectionId", "organization_id", "centreId", "centreCode",
+        "directorEmail", "recipients", "subject", "pdfStatus", "pdfFileName", "emailStatus",
+        "attempts", "createdAt", "updatedAt"
+      ]
+    },
+    "AppReleaseConfig": {
+      "title": "AppReleaseConfig",
+      "description": "Android APK versioning, download link, and force-update configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["mobile_apk"] },
+        "currentVersionName": { "type": "string", "maxLength": 40 },
+        "currentVersionCode": { "type": "number" },
+        "minSupportedVersionCode": { "type": "number" },
+        "apkDownloadUrl": { "type": "string", "maxLength": 1000 },
+        "releaseNotes": { "type": "string", "maxLength": 1000 },
+        "forceUpdate": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 180 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "currentVersionName", "currentVersionCode", "minSupportedVersionCode", "apkDownloadUrl", "forceUpdate", "updatedBy", "updatedAt"]
+    },
+    "InspectionMediaAsset": {
+      "title": "InspectionMediaAsset",
+      "description": "Live camera photo, signature PNG, or private identity document belonging to an inspection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "inspectionId": { "type": "string", "maxLength": 128 },
+        "organization_id": { "type": "string", "enum": ["cbmce", "cbvsd"] },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "directorEmail": { "type": "string", "maxLength": 180 },
+        "kind": { "type": "string", "enum": ["photo", "signature", "identity_doc"] },
+        "categoryKey": { "type": "string", "maxLength": 100 },
+        "isSensitive": { "type": "boolean" },
+        "dataUrl": { "type": "string", "maxLength": 550000 },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "downloadUrl": { "type": "string", "maxLength": 1000 },
+        "metadata": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "inspectionId", "organization_id", "ownerUid", "directorEmail",
+        "kind", "categoryKey", "isSensitive", "dataUrl", "metadata", "createdAt"
+      ]
+    },
+    "InspectionReportRecord": {
+      "title": "InspectionReportRecord",
+      "description": "Metadata and optional Cloud Storage download reference for generated inspection PDF reports.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inspectionId": { "type": "string", "maxLength": 128 },
+        "organization_id": { "type": "string", "enum": ["cbmce", "cbvsd"] },
+        "centreId": { "type": "string", "maxLength": 128 },
+        "centreCode": { "type": "string", "maxLength": 80 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "directorEmail": { "type": "string", "maxLength": 180 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "copyMode": { "type": "string", "enum": ["director_copy", "admin_copy"] },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "downloadUrl": { "type": "string", "maxLength": 1000 },
+        "generatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "inspectionId", "organization_id", "centreId", "centreCode",
+        "ownerUid", "directorEmail", "fileName", "copyMode", "generatedAt", "createdAt"
+      ]
+    },
+    "GpsVerificationEvent": {
+      "title": "GpsVerificationEvent",
+      "description": "Immutable GPS verification and geofence check audit event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "organization_id": { "type": "string", "enum": ["cbmce", "cbvsd"] },
+        "centreCode": { "type": "string", "maxLength": 80 },
+        "directorEmail": { "type": "string", "maxLength": 180 },
+        "eventType": { "type": "string", "maxLength": 60 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "distanceMeters": { "type": "number" },
+        "withinRadius": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "organization_id", "centreCode", "directorEmail", "eventType", "lat", "lng", "accuracy", "distanceMeters", "withinRadius", "createdAt"]
+    },
+    "CertificateRecord": {
+      "title": "CertificateRecord",
+      "description": "Official Super Admin issued certificate bound to one organization and approved inspection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "organization_id": { "type": "string", "enum": ["cbmce", "cbvsd"] },
+        "centreCode": { "type": "string", "maxLength": 80 },
+        "centreName": { "type": "string", "maxLength": 200 },
+        "certificateNumber": { "type": "string", "maxLength": 80 },
+        "inspectionId": { "type": "string", "maxLength": 128 },
+        "directorEmail": { "type": "string", "maxLength": 180 },
+        "issueDate": { "type": "string", "maxLength": 32 },
+        "validUntil": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "organization_id", "centreCode", "centreName", "certificateNumber", "inspectionId", "directorEmail", "issueDate", "validUntil", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Organization-branded notification event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "organization_id": { "type": "string", "enum": ["cbmce", "cbvsd"] },
+        "recipientEmail": { "type": "string", "maxLength": 180 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 500 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "organization_id", "recipientEmail", "title", "message", "read", "createdAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable security and workflow audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "organization_id": { "type": "string", "enum": ["all", "cbmce", "cbvsd"] },
+        "actorEmail": { "type": "string", "maxLength": 180 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 100 },
+        "details": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "organization_id", "actorEmail", "actorRole", "action", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "User RBAC profile." },
+    "/role_invites/{inviteId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "Super Admin role pre-assignments by sanitized email key." },
+    "/organizations/{orgId}": { "schema": { "$ref": "#/entities/OrganizationConfig" }, "description": "Organization config and branding." },
+    "/centres/{centreId}": { "schema": { "$ref": "#/entities/CentreRecord" }, "description": "Registered centres isolated by organization_id." },
+    "/inspections/{inspectionId}": { "schema": { "$ref": "#/entities/InspectionSubmission" }, "description": "Inspection records isolated by organization_id." },
+    "/inspections/{inspectionId}/media/{mediaId}": { "schema": { "$ref": "#/entities/InspectionMediaAsset" }, "description": "Private live photos, signatures, and identity docs." },
+    "/inspections/{inspectionId}/reports/{reportId}": { "schema": { "$ref": "#/entities/InspectionReportRecord" }, "description": "Generated PDF report metadata and storage references." },
+    "/gps_events/{eventId}": { "schema": { "$ref": "#/entities/GpsVerificationEvent" }, "description": "GPS geofence audit events." },
+    "/terms_acceptances/{acceptanceId}": { "schema": { "$ref": "#/entities/AuditLogEntry" }, "description": "Terms acceptance history." },
+    "/certificates/{certificateId}": { "schema": { "$ref": "#/entities/CertificateRecord" }, "description": "Official Super Admin certificates." },
+    "/notifications/{notifId}": { "schema": { "$ref": "#/entities/AppNotification" }, "description": "Organization-branded notifications." },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLogEntry" }, "description": "Immutable system audit log." },
+    "/physical_inspections/{reportId}": { "schema": { "$ref": "#/entities/PhysicalInspectionReport" }, "description": "Inspector field verification reports." },
+    "/physical_inspections/{reportId}/media/{mediaId}": { "schema": { "$ref": "#/entities/InspectionMediaAsset" }, "description": "Inspector live photos." },
+    "/email_outbox/{jobId}": { "schema": { "$ref": "#/entities/EmailDeliveryJob" }, "description": "Transactional email delivery & retry queue." },
+    "/app_config/{docId}": { "schema": { "$ref": "#/entities/AppReleaseConfig" }, "description": "Android APK release and update configuration." }
+  }
+}

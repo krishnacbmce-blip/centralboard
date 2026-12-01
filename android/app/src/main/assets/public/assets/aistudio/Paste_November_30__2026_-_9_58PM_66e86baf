@@ -1,0 +1,1189 @@
+# PROJECT: DUAL ORGANIZATION SELF INSPECTION & CENTRE VERIFICATION MANAGEMENT SYSTEM
+
+## CENTRAL BOARD OF MODERN COMPUTER EDUCATION (CBMCE)
+## CENTRAL BOARD OF VOCATIONAL SKILL DEVELOPMENT (CBVSD)
+
+Build a complete, production-ready, premium institutional Self Inspection, Centre Verification, Approval and Certificate Management System.
+
+IMPORTANT:
+This is a NEW PROJECT. Build the complete application from scratch. Do not assume that any previous application, prompt, database or Firebase configuration has already been implemented.
+
+The application must support TWO INDEPENDENT ORGANIZATIONS from ONE COMMON PLATFORM.
+
+==================================================
+1. DUAL ORGANIZATION ARCHITECTURE
+==================================================
+
+Organization A:
+
+Full Name:
+CENTRAL BOARD OF MODERN COMPUTER EDUCATION
+
+Short Name:
+CBMCE
+
+Official Website:
+https://www.cbmceindia.com
+
+Official Logo:
+https://www.cbmceindia.com/media/downloads/Sending_logo_copy.png
+
+Organization B:
+
+Full Name:
+CENTRAL BOARD OF VOCATIONAL SKILL DEVELOPMENT
+
+Short Name:
+CBVSD
+
+Official Website:
+https://cbvsdindia.com
+
+Official Logo:
+https://cbvsdindia.com/static/img/logo.png
+
+CORE REQUIREMENT:
+
+Both organizations must work independently inside the same application.
+
+Create a central organization configuration system.
+
+Every Centre must belong to exactly one organization.
+
+When Admin creates a Centre, the first mandatory field must be:
+
+SELECT ORGANIZATION
+
+Dropdown:
+1. Central Board of Modern Computer Education (CBMCE)
+2. Central Board of Vocational Skill Development (CBVSD)
+
+After selection, all subsequent operations must automatically use the selected organization's configuration.
+
+Store organization_id permanently with every centre, inspection, photograph, document, PDF, certificate, notification and approval record.
+
+Never mix data between the two organizations.
+
+==================================================
+2. DYNAMIC ORGANIZATION BRANDING ENGINE
+==================================================
+
+Build an Organization Branding Manager.
+
+Each organization must have separate:
+
+- Full Organization Name.
+- Short Name.
+- Official Logo URL.
+- Website.
+- Email.
+- Contact Number.
+- Official Address.
+- Header Branding.
+- Footer Branding.
+- PDF Theme.
+- Certificate Theme.
+- Email Template.
+- Inspection Report Header.
+- Terms & Conditions.
+- Document Numbering Format.
+
+Use the exact official logo URLs provided above.
+
+Load the correct logo dynamically based on organization_id.
+
+CBMCE Centre:
+Show CBMCE logo and name everywhere.
+
+CBVSD Centre:
+Show CBVSD logo and name everywhere.
+
+This branding must automatically apply to:
+
+- Login Screen.
+- Centre Identification.
+- Director Dashboard.
+- Inspection Forms.
+- Admin Review.
+- PDF Reports.
+- Submission Receipts.
+- Approval Documents.
+- Official Certificates.
+- Email Notifications.
+- Download Pages.
+- Printed Reports.
+
+Do not use one organization's logo on the other organization's documents.
+
+Admin must be able to update branding from the Organization Settings Panel.
+
+Do not allow a Centre Director to change organizational branding.
+
+==================================================
+3. USER ROLES & ACCESS CONTROL
+==================================================
+
+Create the following roles:
+
+1. SUPER ADMIN
+2. ORGANIZATION ADMIN
+3. INSPECTION REVIEWER
+4. CENTRE DIRECTOR
+
+SUPER ADMIN:
+
+- Full access to both organizations.
+- Manage both organizations.
+- Create organization administrators.
+- Manage all centres.
+- View cross-organization analytics.
+- Manage system configurations.
+- Final approval and rejection authority.
+- Certificate issuance authority.
+
+ORGANIZATION ADMIN:
+
+- Access only assigned organization.
+- Manage assigned centres.
+- Configure inspection forms.
+- Configure Terms & Conditions.
+- Configure equipment and labs.
+- Review submitted inspections.
+- Recommend approval or rejection.
+- Manage organization-specific reports.
+
+INSPECTION REVIEWER:
+
+- View assigned inspections.
+- Review documents and photographs.
+- Add remarks.
+- Submit review recommendations.
+
+CENTRE DIRECTOR:
+
+- Access only their registered centre.
+- Complete self inspection.
+- Upload required photographs using live camera.
+- Track application status.
+- Download approved certificates.
+
+Implement strict server-side role-based permissions.
+
+==================================================
+4. CENTRE REGISTRATION MANAGEMENT
+==================================================
+
+Create a complete Admin Centre Registration module.
+
+First field:
+
+Organization Selection:
+CBMCE / CBVSD.
+
+Then provide:
+
+- Centre Name.
+- Centre Code.
+- Temporary Registration Number.
+- Registration Number.
+- Affiliation Plan.
+- Establishment Year.
+- Centre Director Name.
+- Registered Email.
+- Mobile Number.
+- WhatsApp Number.
+- Registered Address.
+- Village.
+- Post Office.
+- Police Station.
+- City.
+- District.
+- State.
+- PIN Code.
+- Registration Date.
+- Expiry Date.
+- Centre Status.
+
+Admin can:
+
+- Create Centre.
+- Edit Centre.
+- Generate Centre Code.
+- Generate Temporary Registration Number.
+- Activate Centre.
+- Suspend Centre.
+- Deactivate Centre.
+- Renew Registration.
+- Assign Director Email.
+- Change Authorized Director.
+- View Inspection History.
+
+Centre codes must be unique within the platform.
+
+The organization associated with a centre must not be editable by the Director.
+
+==================================================
+5. DIRECTOR LOGIN & CENTRE IDENTIFICATION
+==================================================
+
+Create a professional Director Portal.
+
+First authenticate using registered email through Firebase Authentication.
+
+Then ask:
+
+ENTER CENTRE CODE OR TEMPORARY REGISTRATION NUMBER.
+
+After verification display:
+
+- Organization Logo.
+- Organization Name.
+- Centre Name.
+- Centre Code.
+- Registration Number.
+- Affiliation Plan.
+- Centre Address.
+- District.
+- State.
+- Director Name.
+- Registered Email.
+- Contact Number.
+- Registration Date.
+- Centre Status.
+
+Display status:
+
+ACTIVE / PENDING / SUSPENDED / EXPIRED / NOT FOUND.
+
+The Director's authenticated email must match the registered authorized email.
+
+After successful identification show:
+
+START SELF INSPECTION
+
+VIEW INSPECTION STATUS
+
+If an existing draft is available, show:
+
+RESUME SAVED INSPECTION.
+
+==================================================
+6. ORGANIZATION-SPECIFIC CONFIGURATION
+==================================================
+
+Create separate configuration spaces for CBMCE and CBVSD.
+
+Each organization must have independent:
+
+- Centre Database.
+- Inspection Form Configuration.
+- Terms & Conditions.
+- Photo Requirements.
+- Equipment Configuration.
+- Lab Configuration.
+- Document Requirements.
+- Approval Records.
+- Certificate Templates.
+- Report Templates.
+- Email Templates.
+- Draft Retention Settings.
+
+Super Admin can manage both organizations.
+
+Organization Admin can manage only their assigned organization.
+
+A configuration change in CBMCE must not affect CBVSD and vice versa unless Super Admin explicitly applies a shared configuration.
+
+==================================================
+7. TERMS & CONDITIONS MANAGEMENT
+==================================================
+
+Admin can dynamically:
+
+- Add clauses.
+- Edit clauses.
+- Delete clauses.
+- Reorder clauses.
+- Enable or disable clauses.
+- Set mandatory acceptance.
+- Set version number.
+- Set effective date.
+- Publish new versions.
+
+Director must accept the latest applicable Terms & Conditions.
+
+Store:
+
+- Organization ID.
+- Centre Code.
+- Director Email.
+- Accepted Version.
+- Acceptance Timestamp.
+- Acceptance Status.
+
+==================================================
+8. INITIAL GPS LOCATION REGISTRATION
+==================================================
+
+FIRST INSPECTION LOCATION WORKFLOW:
+
+The Director will initially capture the actual centre location.
+
+Steps:
+
+1. Director opens location verification.
+2. Registered address appears.
+3. Browser requests GPS permission.
+4. Capture actual latitude and longitude.
+5. Display GPS accuracy.
+6. Show location on map.
+7. Submit location verification request.
+8. Admin reviews the proposed location.
+9. Admin approves or rejects.
+10. Approved location becomes the registered GPS location.
+
+Admin can view:
+
+- Map.
+- Registered Address.
+- Proposed Coordinates.
+- GPS Accuracy.
+- Capture Timestamp.
+- Centre Code.
+- Organization.
+- Director Email.
+
+Admin can approve, reject or request recapture.
+
+Do not permit full inspection before initial location approval.
+
+SUBSEQUENT INSPECTIONS:
+
+- Default GPS radius: 50 meters.
+- Admin can change the radius.
+- Check current location before every photo capture.
+- Check again before final submission.
+- Block photo capture outside the permitted radius.
+- Block submission outside the permitted radius.
+- Display OUT OF LOCATION.
+- Require successful location lock.
+
+Use server-side geofence calculations and configurable GPS accuracy thresholds.
+
+Record all location verification events.
+
+Browser GPS cannot guarantee perfect anti-spoofing; flag suspicious location signals for review rather than claiming absolute protection.
+
+==================================================
+9. DIRECT CAMERA ONLY – PHOTO CAPTURE
+==================================================
+
+Do not provide normal Gallery Upload for inspection photographs or identity documents.
+
+Use live camera capture.
+
+Features:
+
+- Live Camera Preview.
+- Rear Camera.
+- Front Camera.
+- Capture.
+- Retake.
+- Confirm.
+- Image Compression.
+- Secure Upload.
+
+Before each capture:
+
+1. Recheck GPS.
+2. Validate geofence.
+3. Validate GPS accuracy.
+4. Capture photo.
+5. Save timestamp and location.
+6. Upload to private Firebase Storage.
+
+Store:
+
+- Organization ID.
+- Centre Code.
+- Inspection ID.
+- Photo Category.
+- Capture Timestamp.
+- Latitude.
+- Longitude.
+- GPS Accuracy.
+- Authenticated Email.
+
+Do not accept an image if the location check fails.
+
+Use secure backend validation and audit logs.
+
+==================================================
+10. DYNAMIC PHOTO REQUIREMENTS MANAGER
+==================================================
+
+Admin can create unlimited photo categories.
+
+For every photo category configure:
+
+- Photo Name.
+- Description.
+- Capture Instructions.
+- Mandatory / Optional.
+- Minimum Number.
+- Maximum Number.
+- Assigned Form Section.
+- Conditional Requirement.
+- Display Order.
+- Active / Inactive.
+
+Initial categories:
+
+CENTRE:
+- Front View.
+- Signboard.
+- Building Exterior.
+
+OFFICE:
+- Reception.
+- Office Interior.
+- Waiting Room.
+
+COMPUTER LAB:
+- Full Lab View.
+- Computer Rows.
+- Practical Area.
+
+DIRECTOR:
+- Live Director Photograph.
+
+EQUIPMENT:
+- Power Backup.
+- CCTV.
+- Projector.
+- Internet Equipment.
+- Big Screen / TV.
+- Printer.
+- Other Equipment.
+
+Admin can add, edit and delete categories dynamically.
+
+==================================================
+11. CENTRE INFRASTRUCTURE & EQUIPMENT
+==================================================
+
+Use the existing CBVSD Centre Application Form as the baseline for initial registered and inspection fields.
+
+Include:
+
+- Establishment Year.
+- Number of Machines.
+- Working Computers.
+- Non-Working Computers.
+- CCTV Available.
+- Power Backup Available.
+- Broadband / Internet Available.
+- Big Screen Monitor / TV.
+- Projector.
+- Number of Reception Rooms.
+- Student Seating Capacity.
+- Number of Rooms.
+
+YES / NO CONDITIONAL LOGIC:
+
+If YES:
+Show equipment details and live camera photo requirement.
+
+If NO:
+Ask for remarks or reason.
+
+Example:
+
+POWER BACKUP:
+- Type.
+- Capacity.
+- Quantity.
+- Working Condition.
+- Photograph.
+
+CCTV:
+- Camera Quantity.
+- DVR / NVR.
+- Working Condition.
+- Photograph.
+
+PROJECTOR:
+- Quantity.
+- Working Condition.
+- Photograph.
+
+Admin can add unlimited equipment fields.
+
+Supported field types:
+
+- Text.
+- Number.
+- Yes / No.
+- Dropdown.
+- Date.
+- Remarks.
+- Conditional Photo.
+
+==================================================
+12. DYNAMIC LAB & COURSE CONFIGURATION
+==================================================
+
+Admin can create organization-specific labs.
+
+Examples:
+
+- Computer Lab.
+- Hardware & Networking Lab.
+- Programming Lab.
+- Tally / Accounting Lab.
+- Typing Lab.
+- Digital Skills Lab.
+- Tailoring Lab.
+- Fashion Designing Lab.
+- Electrical Lab.
+- Other Vocational Lab.
+
+For each lab define:
+
+- Lab Name.
+- Associated Course.
+- Lab Description.
+- Required Equipment.
+- Minimum Equipment Quantity.
+- Seating Capacity.
+- Inspection Checklist.
+- Photo Requirements.
+- Mandatory / Optional.
+
+Director selects available labs.
+
+Display the configured lab description and requirements.
+
+Collect:
+
+- Lab Availability.
+- Room / Area.
+- Equipment Quantity.
+- Working Equipment.
+- Non-Working Equipment.
+- Seating Capacity.
+- Practical Class Availability.
+- Lab Condition.
+- Remarks.
+
+If unavailable, require a reason.
+
+==================================================
+13. DIRECTOR PROFILE & IDENTITY DOCUMENTS
+==================================================
+
+Use the existing Centre Principal Profile structure as the initial reference.
+
+Include:
+
+- Full Name.
+- Email.
+- Gender, if required.
+- Marital Status, if required.
+- Qualification.
+- Experience.
+- Date of Birth.
+- Mobile.
+- WhatsApp.
+- Residential Address.
+- Designation.
+
+Identity documents must be dynamically controlled by Admin.
+
+Initial configurable categories:
+
+- Aadhaar Front.
+- Aadhaar Back.
+- Voter ID Front.
+- Voter ID Back.
+- Other Documents.
+
+Admin decides:
+
+- Which documents are required.
+- Mandatory / Optional.
+- Front and back capture.
+- Verification rules.
+- Retention period.
+
+Use direct camera capture.
+
+Require consent.
+
+Store sensitive documents privately with appropriate encryption and access restrictions.
+
+Mask Aadhaar numbers.
+
+Never include full sensitive ID numbers in general inspection PDFs.
+
+==================================================
+14. FACULTY & EMPLOYEE DETAILS
+==================================================
+
+Create a dynamic faculty table.
+
+Fields:
+
+- Serial Number.
+- Employee Name.
+- Qualification.
+- Email ID.
+- Login ID Required.
+
+Allow unlimited employee entries.
+
+Admin can add custom fields.
+
+==================================================
+15. REGISTRATION & PAYMENT DETAILS
+==================================================
+
+Include the existing registration and payment fields:
+
+- Plan.
+- Plan Amount.
+- Amount in Words.
+- Payment Date.
+- Payment By.
+- Transaction / Reference Number.
+- Payment Method.
+- Online Registration Number.
+- TC Code.
+- Registration Date.
+- Received Payment.
+- Registered Plan.
+
+Show official records as read-only.
+
+Allow correction requests.
+
+==================================================
+16. DIGITAL SIGNATURE
+==================================================
+
+Create signature pads for:
+
+1. Full Signature.
+2. Short Signature 1.
+3. Short Signature 2.
+4. Final Declaration Signature.
+
+Support finger and mouse.
+
+Buttons:
+
+- Clear.
+- Redraw.
+- Preview.
+- Confirm.
+
+Store securely.
+
+Require final signature before submission.
+
+==================================================
+17. AUTOMATIC DRAFT SAVING
+==================================================
+
+Create organization-specific Draft Retention Settings.
+
+Admin controls:
+
+- Draft Retention Days.
+- Expiry Warning.
+- Reminder Frequency.
+- Auto Delete Expired Drafts.
+- Extension Permission.
+- Maximum Extension.
+
+Do not hardcode the retention period.
+
+Implement:
+
+- Automatic Field Saving.
+- Photo Saving.
+- Document Saving.
+- Signature Saving.
+- IndexedDB Recovery.
+- Firestore Cloud Sync.
+- Resume Inspection.
+
+Show:
+
+SAVED LOCALLY
+SYNCING
+SYNCED TO CLOUD
+SYNC FAILED
+
+Director can resume from the last completed step.
+
+Never claim successful cloud saving without confirmation.
+
+Do not delete submitted inspection records under draft cleanup rules.
+
+==================================================
+18. SELF INSPECTION & DEVELOPMENT FORM
+==================================================
+
+Include:
+
+A. Infrastructure Inspection.
+B. Classroom Management.
+C. Computer Equipment.
+D. Lab Facilities.
+E. Academic Quality.
+F. Student Attendance.
+G. Practical Classes.
+H. Teacher Performance.
+I. Student Strength.
+J. Admission & Marketing.
+K. Financial & Administrative Management.
+L. Staff Management.
+M. Student Feedback.
+N. Future Development Planning.
+
+Provide rating:
+
+- Excellent.
+- Good.
+- Average.
+- Poor.
+- Not Available.
+
+Allow section-wise remarks.
+
+Add:
+
+- Positive Observations.
+- Major Problems.
+- Development Suggestions.
+- Current Challenges.
+- Support Required.
+- Immediate Action.
+- 30-Day Target.
+- 60-Day Target.
+- 90-Day Target.
+
+==================================================
+19. FINAL SUBMISSION
+==================================================
+
+Before submission verify:
+
+- Authenticated Director.
+- Correct Organization.
+- Correct Centre Code.
+- Terms Acceptance.
+- Approved GPS Location.
+- Current GPS Within Radius.
+- Mandatory Fields.
+- Mandatory Photos.
+- Required Documents.
+- Lab Details.
+- Equipment Details.
+- Signatures.
+- Final Declaration.
+
+Button:
+
+FINAL SUBMIT & GENERATE REPORT.
+
+After successful submission:
+
+- Generate unique Inspection ID.
+- Save complete submission snapshot.
+- Upload photographs and documents.
+- Store server timestamp.
+- Generate PDF.
+- Sync to Firestore.
+- Notify Admin.
+
+Prevent duplicate submissions.
+
+==================================================
+20. ADMIN & SUPER ADMIN DASHBOARD
+==================================================
+
+Create a professional central dashboard.
+
+Organization selector:
+
+ALL ORGANIZATIONS
+CBMCE
+CBVSD
+
+Dashboard statistics:
+
+- Total Centres.
+- Total Inspections.
+- Pending GPS Verification.
+- Pending Admin Review.
+- Waiting for Super Admin.
+- Approved.
+- Rejected.
+- Clarification Required.
+- Drafts.
+- Average Inspection Score.
+
+Create separate organization dashboards.
+
+Admin Menu:
+
+1. Dashboard.
+2. Organization Settings.
+3. Centre Database.
+4. Centre Registration.
+5. Initial GPS Verification.
+6. Inspection Records.
+7. Pending Review.
+8. Photo Verification.
+9. Identity Documents.
+10. Equipment Configuration.
+11. Lab Configuration.
+12. Photo Requirements.
+13. Document Requirements.
+14. Terms & Conditions.
+15. Dynamic Form Builder.
+16. Draft Retention.
+17. Certificate Management.
+18. Reports.
+19. User Management.
+20. Audit Logs.
+
+==================================================
+21. DYNAMIC FORM BUILDER
+==================================================
+
+Admin can dynamically:
+
+- Add Field.
+- Edit Field.
+- Delete Field.
+- Reorder Fields.
+- Set Required.
+- Set Optional.
+- Configure Dropdown.
+- Configure Conditional Logic.
+- Add Photo Requirement.
+- Add Equipment.
+- Add Lab.
+- Add Description.
+- Configure Visibility.
+- Preview Form.
+- Publish Form Version.
+
+Each organization has independent form configurations.
+
+Published changes should appear in the relevant Director Portal without rebuilding the application.
+
+Preserve old draft compatibility through versioned forms.
+
+==================================================
+22. TWO-STAGE APPROVAL SYSTEM
+==================================================
+
+STAGE 1: ORGANIZATION ADMIN REVIEW
+
+Admin reviews:
+
+- Centre Information.
+- Infrastructure.
+- Equipment.
+- Lab.
+- Staff.
+- Photographs.
+- GPS.
+- Documents.
+- Signatures.
+- Inspection PDF.
+
+Admin can:
+
+- Add Internal Remarks.
+- Request Clarification.
+- Recommend Approval.
+- Recommend Rejection.
+- Complete Review.
+
+After completion:
+
+ADMIN REVIEW COMPLETED – WAITING FOR SUPER ADMIN.
+
+STAGE 2: SUPER ADMIN FINAL DECISION
+
+Super Admin reviews the full application and Admin recommendation.
+
+Super Admin can:
+
+- Approve.
+- Reject.
+- Request Clarification.
+- Return to Admin for Further Review.
+
+Only Super Admin can issue final approval or rejection.
+
+==================================================
+23. CERTIFICATE MANAGEMENT
+==================================================
+
+Only Super Admin can issue official certificates.
+
+Admin can configure separate certificate templates for:
+
+- CBMCE.
+- CBVSD.
+
+Certificate must automatically contain:
+
+- Correct Organization Logo.
+- Correct Organization Name.
+- Centre Name.
+- Centre Code.
+- Registration Number.
+- Certificate Number.
+- Issue Date.
+- Validity.
+- Authorized Signatory.
+- Official Branding.
+
+Allow certificate PDF/JPG upload.
+
+Director Dashboard displays:
+
+APPROVED.
+
+DOWNLOAD OFFICIAL CERTIFICATE.
+
+Do not issue certificates before final approval.
+
+==================================================
+24. PROFESSIONAL PDF GENERATION
+==================================================
+
+Generate A4 PDF automatically after submission.
+
+Document Title:
+
+[SELECTED ORGANIZATION NAME]
+
+CENTRE SELF INSPECTION & VERIFICATION REPORT
+
+Use the correct organization's logo and official branding.
+
+Include:
+
+1. Organization Information.
+2. Centre Registration Details.
+3. Director Profile.
+4. Registered Address.
+5. Actual GPS Location.
+6. Infrastructure.
+7. Equipment Details.
+8. Lab Details.
+9. Academic Information.
+10. Faculty Details.
+11. Financial Information.
+12. Inspection Ratings.
+13. Photographic Evidence.
+14. Identity Verification Status.
+15. Development Plan.
+16. Director Declaration.
+17. Signatures.
+18. Submission Date and Time.
+19. Inspection ID.
+
+Generate:
+
+A. Director Submission Copy.
+B. Admin Verification Copy.
+
+Do not expose confidential identity documents in general PDFs.
+
+Maintain proper header, footer, page numbers, photo captions and page breaks.
+
+The selected organization must determine every PDF branding element automatically.
+
+==================================================
+25. NOTIFICATION SYSTEM
+==================================================
+
+Create in-app and configurable email notifications for:
+
+- Inspection Started.
+- GPS Verification Request.
+- GPS Approved.
+- GPS Rejected.
+- Draft Expiry Warning.
+- Inspection Submitted.
+- Admin Review.
+- Clarification Required.
+- Admin Review Completed.
+- Super Admin Decision.
+- Certificate Issued.
+
+All notifications must use the correct organization branding.
+
+==================================================
+26. REPORTS & ANALYTICS
+==================================================
+
+Create organization-wise reports.
+
+Filters:
+
+- Organization.
+- District.
+- Centre.
+- Centre Code.
+- Inspection Date.
+- Approval Status.
+- GPS Status.
+
+Export:
+
+- PDF.
+- Excel.
+- CSV.
+
+Super Admin can view combined reports.
+
+Organization Admin can view only assigned organization data.
+
+==================================================
+27. DATABASE & SECURITY ARCHITECTURE
+==================================================
+
+Use Firebase:
+
+- Authentication.
+- Firestore.
+- Storage.
+- Cloud Functions.
+
+Every collection must be associated with organization_id where relevant.
+
+Use strict Firestore Security Rules and Storage Security Rules.
+
+Ensure:
+
+- CBMCE Admin cannot access CBVSD private records unless separately authorized.
+- CBVSD Admin cannot access CBMCE private records unless separately authorized.
+- Directors can access only their own centre.
+- Only Super Admin can issue final approval.
+- Only Super Admin can issue official certificates.
+- Private identity documents are never public.
+- Submitted inspection versions are preserved.
+- All critical actions are audited.
+
+Do not expose Firebase Admin credentials in frontend code.
+
+==================================================
+28. TESTING REQUIREMENTS
+==================================================
+
+Test the complete dual organization workflow.
+
+TEST A – CBMCE:
+
+1. Create CBMCE centre.
+2. Assign CBMCE logo and branding.
+3. Register Director.
+4. Capture initial GPS.
+5. Admin verifies GPS.
+6. Complete inspection.
+7. Upload photographs.
+8. Complete labs and equipment.
+9. Submit inspection.
+10. Admin reviews.
+11. Super Admin approves.
+12. Upload CBMCE certificate.
+13. Director downloads CBMCE certificate.
+
+TEST B – CBVSD:
+
+Repeat the complete process for CBVSD.
+
+Verify:
+
+- CBVSD logo appears everywhere.
+- CBVSD PDF uses CBVSD branding.
+- CBVSD certificate uses CBVSD branding.
+- CBVSD Admin sees only authorized CBVSD records.
+- No cross-organization data leakage.
+
+Also test:
+
+- Mobile Camera.
+- GPS Verification.
+- Geofence Restriction.
+- Draft Recovery.
+- Firestore Sync.
+- Private Document Access.
+- PDF Generation.
+- Two-Stage Approval.
+- Certificate Download.
+
+==================================================
+29. FINAL DEVELOPMENT INSTRUCTIONS
+==================================================
+
+Build this as one complete dual-organization platform.
+
+Do not create two separate applications.
+
+Do not use dummy records or simulated successful cloud operations.
+
+Do not use static organization branding.
+
+Do not hardcode organization-specific form configurations.
+
+Use the selected organization as the source of truth for branding, access control, document templates, notifications and reporting.
+
+Create a clean, premium and professional interface.
+
+Make all buttons, forms, dropdowns, photo capture, GPS verification, signature pads, database operations, PDF generation and approval workflows functional.
+
+FIRST:
+Create the complete application architecture and Firebase schema.
+
+SECOND:
+Build the dual organization registration and branding engine.
+
+THIRD:
+Build Director Portal and Admin Panel.
+
+FOURTH:
+Implement GPS, camera, dynamic forms and cloud saving.
+
+FIFTH:
+Implement PDF, approval and certificate management.
+
+SIXTH:
+Test both organizations independently and verify security.
+
+Deliver a fully working application, not just a visual prototype.
+
+If any Firebase or email configuration is missing, clearly identify the required setup and never pretend the functionality is working.
+
+FINAL GOAL:
+
+ONE PLATFORM.
+TWO ORGANIZATIONS.
+SEPARATE CENTRE DATABASES.
+SEPARATE BRANDING.
+SEPARATE ADMIN CONFIGURATIONS.
+CENTRAL SUPER ADMIN CONTROL.
+AUTOMATED SELF INSPECTION.
+LIVE CLOUD VERIFICATION.
+TWO-STAGE APPROVAL.
+OFFICIAL CERTIFICATE MANAGEMENT.

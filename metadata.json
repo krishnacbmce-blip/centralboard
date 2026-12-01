@@ -1,0 +1,6 @@
+{
+  "name": "CBMCE & CBVSD Dual-Organization Centre Inspection & Verification System",
+  "description": "Production dual-organization self-inspection, GPS geofence verification, live camera evidence, two-stage approval, and official certificate management platform for CBMCE and CBVSD.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
